@@ -7,15 +7,14 @@ const panel = params.get('panel');
 const floating = panelIds.includes(panel);
 const bands = ['low', 'mid', 'high', 'air', 'cut'];
 const initialControls = { drive: 36, adv: true, eq: [43, 65, 43, 29, 50] };
-const defaults = { ...initialControls, simple: structuredClone(initialControls), synth: structuredClone(initialControls), theme: 'black', language: 'en', revision: 0 };
+const defaults = { ...initialControls, studio: structuredClone(initialControls), simple: structuredClone(initialControls), synth: structuredClone(initialControls), analog: structuredClone(initialControls), motion: structuredClone(initialControls), theme: 'black', language: 'en', revision: 0 };
 const messages = {
-  en: { push: 'Push', roundPush: 'Round push button', simple: 'Simple', theme: 'Switch finish', language: 'Language', drive: 'Drive', adv: 'Advanced', eq: 'Equalizer', low: 'Low', mid: 'Mid', high: 'High', air: 'Air', cut: 'Low cut', drag: 'Drag up or down. Hold Shift for fine adjustment.', error: 'Could not update the rack.' },
-  ja: { push: '押す', roundPush: '丸型プッシュボタン', simple: 'シンプル', theme: '仕上げを切り替え', language: '言語', drive: 'ドライブ', adv: '詳細モード', eq: 'イコライザー', low: '低域', mid: '中域', high: '高域', air: '超高域', cut: 'ローカット', drag: '上下にドラッグ。Shiftキーを押すと微調整できます。', error: 'ラックを更新できませんでした。' },
-  'zh-CN': { push: '按下', roundPush: '圆形按钮', simple: '简约', theme: '切换表面风格', language: '语言', drive: '驱动', adv: '高级模式', eq: '均衡器', low: '低频', mid: '中频', high: '高频', air: '超高频', cut: '低切', drag: '上下拖动。按住 Shift 可微调。', error: '无法更新机架。' },
+  en: { simple: 'Simple', theme: 'Switch finish', language: 'Language', drive: 'Drive', adv: 'Advanced', eq: 'Equalizer', low: 'Low', mid: 'Mid', high: 'High', air: 'Air', cut: 'Low cut', drag: 'Drag up or down. Hold Shift for fine adjustment.', error: 'Could not update the rack.' },
+  ja: { simple: 'シンプル', theme: '仕上げを切り替え', language: '言語', drive: 'ドライブ', adv: '詳細モード', eq: 'イコライザー', low: '低域', mid: '中域', high: '高域', air: '超高域', cut: 'ローカット', drag: '上下にドラッグ。Shiftキーを押すと微調整できます。', error: 'ラックを更新できませんでした。' },
+  'zh-CN': { simple: '简约', theme: '切换表面风格', language: '语言', drive: '驱动', adv: '高级模式', eq: '均衡器', low: '低频', mid: '中频', high: '高频', air: '超高频', cut: '低切', drag: '上下拖动。按住 Shift 可微调。', error: '无法更新机架。' },
 };
 
 const rack = document.querySelector('#rack');
-const simpleRack = document.querySelector('#simple-rack');
 const theme = document.querySelector('#theme');
 const language = document.querySelector('#language');
 const error = document.querySelector('#error');
@@ -34,6 +33,16 @@ function makeControl(tag, key, axis, variant) {
   return control;
 }
 
+const componentNames = {
+  'volume-nano': ['Nano volume', '小型ボリューム', '微型音量旋钮'],
+  'square-button': ['Square button', '角型ボタン', '方形按钮'],
+  'round-button': ['Round button', '丸型ボタン', '圆形按钮'],
+  progressbar: ['Progress bar', 'プログレスバー', '进度条'],
+};
+
+const progressBars = [];
+const nanoKnobs = [];
+
 function populateRack(target, ids) {
   const variant = target.dataset.variant;
   for (const id of ids) {
@@ -50,31 +59,60 @@ function populateRack(target, ids) {
     target.append(section);
     panelTitles.push([id, title]);
 
-    if (id === 'eq') {
+    const body = document.createElement('div');
+    body.className = 'module-body';
+    section.append(body);
+    if (id === 'progressbar') {
+      const progress = document.createElement('alloy-progress');
+      const demo = document.createElement('button');
+      const reset = document.createElement('button');
+      const actions = document.createElement('div');
+      actions.className = 'progress-actions';
+      const initial = 64;
+      progress.setAttribute('value', initial);
+      demo.type = reset.type = 'button';
+      demo.addEventListener('click', () => {
+        progress.value = 0;
+        progress.animateTo(100, 2200);
+      });
+      reset.addEventListener('click', () => progress.animateTo(initial, 650));
+      actions.append(demo, reset);
+      body.append(progress, actions);
+      progressBars.push({ progress, demo, reset });
+    } else if (id === 'eq') {
       const bank = document.createElement('div');
       bank.className = 'bank';
       for (const key of bands.slice(0, 4)) bank.append(makeControl('alloy-fader', key, 'vertical', variant));
-      section.append(bank, makeControl('alloy-fader', 'cut', 'horizontal', variant));
+      body.append(bank, makeControl('alloy-fader', 'cut', 'horizontal', variant));
     } else if (id === 'adv') {
-      const pushButton = document.createElement('alloy-push-button');
-      const roundButton = document.createElement('alloy-push-button');
-      roundButton.dataset.shape = 'round';
-      pushButtons.push(pushButton, roundButton);
       const buttons = document.createElement('div');
       buttons.className = 'push-buttons';
-      buttons.append(pushButton, roundButton);
-      section.append(makeControl('alloy-switch', id, undefined, variant), buttons);
+      const advSwitch = makeControl('alloy-switch', id, undefined, variant);
+      for (const shape of ['square', 'round']) {
+        const button = document.createElement('alloy-push-button');
+        button.dataset.shape = shape;
+        button.setAttribute('toggle', '');
+        pushButtons.push(button);
+        buttons.append(button);
+      }
+      body.append(advSwitch);
+      body.append(buttons);
     } else {
-      section.append(makeControl('alloy-knob', id, undefined, variant));
+      const nano = document.createElement('alloy-knob');
+      nano.dataset.size = 'nano';
+      nano.setAttribute('value', '36');
+      nanoKnobs.push(nano);
+      body.append(makeControl('alloy-knob', id, undefined, variant), nano);
     }
   }
 }
 
-populateRack(rack, floating ? [panel] : panelIds);
-if (!floating) populateRack(simpleRack, panelIds);
-document.querySelector('#simple').hidden = floating;
-document.querySelector('#synth').hidden = floating;
-if (!floating) populateRack(document.querySelector('#synth-rack'), panelIds);
+const fullLayout = [...panelIds, 'progressbar'];
+populateRack(rack, floating ? [panel] : fullLayout);
+for (const variant of ['simple', 'synth', 'studio', 'analog', 'motion']) {
+  document.querySelector(`#${variant}`).hidden = floating;
+  if (!floating) populateRack(document.querySelector(`#${variant}-rack`), fullLayout);
+}
 
 const showGallery = params.get('view') === 'samples';
 const gallery = document.querySelector('#sample-gallery');
@@ -135,6 +173,13 @@ function render(documentState) {
   document.documentElement.lang = current.language;
   document.documentElement.dataset.theme = current.theme;
   language.value = current.language;
+  const localeIndex = ['en', 'ja', 'zh-CN'].indexOf(current.language);
+  for (const knob of nanoKnobs) knob.label = componentNames['volume-nano'][localeIndex];
+  for (const { progress, demo, reset } of progressBars) {
+    progress.label = componentNames.progressbar[localeIndex];
+    demo.textContent = ['Play demo', 'デモ再生', '播放演示'][localeIndex];
+    reset.textContent = ['Reset', 'リセット', '重置'][localeIndex];
+  }
   if (showGallery) {
     renderSamples(strings);
     if (!preview.hasAttribute('src')) showSample();
@@ -146,8 +191,11 @@ function render(documentState) {
   theme.setAttribute('aria-pressed', String(current.theme === 'white'));
   document.querySelector('#alloy-title').textContent = 'Alloy';
   document.querySelector('#simple-title').textContent = strings.simple;
-  for (const button of pushButtons) button.label = button.dataset.shape === 'round' ? strings.roundPush : strings.push;
-  for (const [id, title] of panelTitles) title.title = strings[id];
+  for (const button of pushButtons) button.label = componentNames[`${button.dataset.shape}-button`][localeIndex];
+  for (const [id, title] of panelTitles) {
+    if (id === 'progressbar') title.textContent = componentNames.progressbar[localeIndex];
+    else title.title = strings[id];
+  }
   for (const [stateKey, { control, key, variant }] of controls) {
     const values = variant ? current[variant] : current;
     const saved = key in values ? values[key] : values.eq[bands.indexOf(key)];

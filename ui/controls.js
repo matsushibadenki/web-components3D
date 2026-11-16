@@ -23,6 +23,36 @@ class AlloyControl extends HTMLElement {
     this.paint();
   }
 
+  enableNumberInput() {
+    const number = document.createElement('input');
+    number.type = 'number';
+    number.className = 'control-value';
+    number.min = this.input.min;
+    number.max = this.input.max;
+    number.step = '1';
+    number.setAttribute('aria-labelledby', this.caption.id = `${this.input.id}-label`);
+    this.output.replaceWith(number);
+    this.number = number;
+    number.addEventListener('change', () => {
+      const entered = number.valueAsNumber;
+      if (Number.isFinite(entered)) {
+        const value = Math.min(Number(number.max), Math.max(Number(number.min), Math.round(entered)));
+        if (value !== this.value) {
+          this.value = value;
+          this.input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+      number.value = String(this.value);
+    });
+    number.addEventListener('keydown', event => {
+      if (event.key === 'Escape') number.value = String(this.value);
+      else if (event.key !== 'Enter') return;
+      event.preventDefault();
+      number.blur();
+    });
+    this.paint();
+  }
+
   set label(value) {
     this.caption.textContent = value;
   }
@@ -38,14 +68,64 @@ class AlloyControl extends HTMLElement {
 
   paint() {
     this.style.setProperty('--level', this.value / 100);
-    this.output.value = String(this.value).padStart(2, '0');
+    if (this.number) {
+      if (this.number.valueAsNumber !== this.value) this.number.value = String(this.value);
+    } else {
+      this.output.value = String(this.value).padStart(2, '0');
+    }
   }
 }
+
+class AlloyProgress extends AlloyControl {
+  connectedCallback() {
+    if (this.input) return;
+    super.connectedCallback();
+    this.input.addEventListener('input', () => cancelAnimationFrame(this.animation));
+    this.input.addEventListener('pointerdown', () => cancelAnimationFrame(this.animation));
+    this.input.addEventListener('keydown', event => {
+      if (event.key === 'Home' || event.key === 'End') cancelAnimationFrame(this.animation);
+      const increments = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10 };
+      if (!Object.hasOwn(increments, event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      cancelAnimationFrame(this.animation);
+      this.value += increments[event.key] * (event.shiftKey ? 5 : 1);
+      this.input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+
+  disconnectedCallback() {
+    cancelAnimationFrame(this.animation);
+  }
+
+  paint() {
+    super.paint();
+    this.output.value = `${this.value}%`;
+  }
+
+  animateTo(target, duration) {
+    cancelAnimationFrame(this.animation);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.value = target;
+      return;
+    }
+    const initial = this.value;
+    const start = performance.now();
+    const frame = now => {
+      const time = Math.min(1, (now - start) / duration);
+      this.value = Math.round(initial + (target - initial) * (1 - (1 - time) ** 3));
+      if (time < 1) this.animation = requestAnimationFrame(frame);
+    };
+    this.animation = requestAnimationFrame(frame);
+  }
+}
+
+customElements.define('alloy-progress', AlloyProgress);
 
 class AlloyKnob extends AlloyControl {
   connectedCallback() {
     if (this.input) return;
     super.connectedCallback();
+    this.enableNumberInput();
     const ticks = document.createElement('div');
     ticks.className = 'ticks';
     ticks.setAttribute('aria-hidden', 'true');
@@ -92,6 +172,7 @@ class AlloyFader extends AlloyControl {
     if (this.input) return;
     super.connectedCallback();
 
+    this.enableNumberInput();
     const thumb = document.createElement('span');
     thumb.className = 'fader-thumb';
     thumb.setAttribute('aria-hidden', 'true');
@@ -115,7 +196,7 @@ class AlloyFader extends AlloyControl {
       };
     });
     thumb.addEventListener('pointermove', event => {
-      if (event.pointerId !== drag?.id || !(event.buttons & 1)) return;
+      if (event.pointerId !== drag?.id) return;
       const position = drag.vertical ? -event.clientY : event.clientX;
       const value = Math.max(0, Math.min(100, Math.round(drag.value + (position - drag.position) / drag.travel * 100)));
       if (this.value === value) return;
@@ -169,11 +250,29 @@ class AlloyPushButton extends HTMLElement {
     this.button = document.createElement('button');
     this.button.type = 'button';
     this.label = this.getAttribute('label') ?? 'Push';
+    if (this.hasAttribute('toggle')) {
+      this.pressed = false;
+      this.button.addEventListener('click', () => { this.pressed = !this.pressed; });
+    }
     this.append(this.button);
   }
 
+  get pressed() {
+    return this.button?.getAttribute('aria-pressed') === 'true';
+  }
+
+  set pressed(value) {
+    if (!this.button || !this.hasAttribute('toggle')) return;
+    const changed = this.pressed !== Boolean(value);
+    this.button.setAttribute('aria-pressed', String(Boolean(value)));
+    if (changed) this.dispatchEvent(new CustomEvent('buttonchange', {
+      bubbles: true,
+      detail: { pressed: this.pressed },
+    }));
+  }
+
   set label(value) {
-    if (this.dataset.shape === 'round') {
+    if (this.dataset.shape) {
       this.button.setAttribute('aria-label', value);
       this.button.title = value;
     } else {

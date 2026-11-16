@@ -11,7 +11,10 @@ struct Document {
     adv: bool,
     eq: [u8; 5],
     simple: Controls,
+    studio: Controls,
     synth: Controls,
+    analog: Controls,
+    motion: Controls,
     theme: String,
     language: String,
 }
@@ -35,7 +38,22 @@ impl Default for Document {
                 adv: true,
                 eq: [43, 65, 43, 29, 50],
             },
+            studio: Controls {
+                drive: 36,
+                adv: true,
+                eq: [43, 65, 43, 29, 50],
+            },
             synth: Controls {
+                drive: 36,
+                adv: true,
+                eq: [43, 65, 43, 29, 50],
+            },
+            analog: Controls {
+                drive: 36,
+                adv: true,
+                eq: [43, 65, 43, 29, 50],
+            },
+            motion: Controls {
                 drive: 36,
                 adv: true,
                 eq: [43, 65, 43, 29, 50],
@@ -87,6 +105,15 @@ fn update(
         "simple.high" => document.simple.eq[2] = level()?,
         "simple.air" => document.simple.eq[3] = level()?,
         "simple.cut" => document.simple.eq[4] = level()?,
+        "studio.drive" => document.studio.drive = level()?,
+        "studio.adv" => {
+            document.studio.adv = value.parse::<bool>().map_err(|error| error.to_string())?
+        }
+        "studio.low" => document.studio.eq[0] = level()?,
+        "studio.mid" => document.studio.eq[1] = level()?,
+        "studio.high" => document.studio.eq[2] = level()?,
+        "studio.air" => document.studio.eq[3] = level()?,
+        "studio.cut" => document.studio.eq[4] = level()?,
         "synth.drive" => document.synth.drive = level()?,
         "synth.adv" => {
             document.synth.adv = value.parse::<bool>().map_err(|error| error.to_string())?
@@ -96,6 +123,24 @@ fn update(
         "synth.high" => document.synth.eq[2] = level()?,
         "synth.air" => document.synth.eq[3] = level()?,
         "synth.cut" => document.synth.eq[4] = level()?,
+        "analog.drive" => document.analog.drive = level()?,
+        "analog.adv" => {
+            document.analog.adv = value.parse::<bool>().map_err(|error| error.to_string())?
+        }
+        "analog.low" => document.analog.eq[0] = level()?,
+        "analog.mid" => document.analog.eq[1] = level()?,
+        "analog.high" => document.analog.eq[2] = level()?,
+        "analog.air" => document.analog.eq[3] = level()?,
+        "analog.cut" => document.analog.eq[4] = level()?,
+        "motion.drive" => document.motion.drive = level()?,
+        "motion.adv" => {
+            document.motion.adv = value.parse::<bool>().map_err(|error| error.to_string())?
+        }
+        "motion.low" => document.motion.eq[0] = level()?,
+        "motion.mid" => document.motion.eq[1] = level()?,
+        "motion.high" => document.motion.eq[2] = level()?,
+        "motion.air" => document.motion.eq[3] = level()?,
+        "motion.cut" => document.motion.eq[4] = level()?,
         "theme" if matches!(value, "black" | "white") => document.theme = value.into(),
         "language" if matches!(value, "en" | "ja" | "zh-CN") => document.language = value.into(),
         "reset" => {
@@ -104,7 +149,10 @@ fn update(
             document.adv = defaults.adv;
             document.eq = defaults.eq;
             document.simple = defaults.simple;
+            document.studio = defaults.studio;
             document.synth = defaults.synth;
+            document.analog = defaults.analog;
+            document.motion = defaults.motion;
         }
         _ => return Err("Invalid control".into()),
     }

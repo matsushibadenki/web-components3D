@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2226">
+  <title>sliders-black</title>
+  <style>
+    /* /eq-sliders-themes/eq-sliders-black.html : layout and control hit regions */
+    :root { color-scheme: dark; font-family: Arial, Helvetica, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100svh; padding: 18px;
+      display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 35%, #171a1f 0%, #0e1014 100%);
+    }
+    .panel {
+      position: relative; width: min(300px, calc(100vw - 36px)); aspect-ratio: 300 / 365;
+      overflow: hidden; isolation: isolate; contain: layout paint;
+      border-radius: 2px;
+      background: linear-gradient(142deg, #2d3238 0%, #24282e 48%, #1a1d22 100%);
+      box-shadow:
+        0 22px 64px #00000078,
+        0 4px 14px #0000005c,
+        inset 0 1px 0 #ffffff1c,
+        inset 0 -1px 0 #00000066,
+        inset 0 0 1px #ffffff14;
+      user-select: none; -webkit-user-select: none;
+      touch-action: none; container-type: inline-size;
+    }
+    .grain {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .34;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, .012) 0px,
+          rgba(255, 255, 255, .012) 1px,
+          rgba(0, 0, 0, .018) 1px,
+          rgba(0, 0, 0, .018) 2px
+        ),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 110'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.065'/%3E%3C/svg%3E");
+      mix-blend-mode: overlay;
+    }
+    #webgl, #fallback { position: absolute; inset: 0; pointer-events: none; }
+    #webgl { z-index: 2; }
+    #webgl canvas { display: block; width: 100%; height: 100%; }
+    #fallback { z-index: 1; }
+    .panel.webgl-ready #fallback { display: none; }
+    .name, .frequency, .lowcut-label {
+      position: absolute; z-index: 4; color: #e6eaee;
+      text-align: center; white-space: nowrap; pointer-events: none;
+      text-shadow: 0 1px 1.5px #00000099, 0 -.5px 0 #ffffff18;
+    }
+    .name { width: 18%; transform: translateX(-50%); top: 54.7%; font-size: min(13px, 4.3cqw); line-height: 1; font-weight: 600; letter-spacing: .015em; }
+    .frequency { left: 50%; transform: translateX(-50%); top: 70.8%; font-size: min(23px, 7.7cqw); line-height: 1.1; font-weight: 700; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+    .lowcut-label { left: 50%; transform: translateX(-50%); top: 91.2%; font-size: min(13px, 4.35cqw); line-height: 1; font-weight: 600; letter-spacing: .015em; }
+    .control {
+      position: absolute; z-index: 5; margin: 0; padding: 0; border: 0;
+      border-radius: 0; appearance: none; -webkit-appearance: none;
+      background: none; box-shadow: none; outline: none;
+      touch-action: none; cursor: ns-resize;
+    }
+    .control.horizontal { cursor: ew-resize; }
+    .control:focus-visible::after {
+      content: ''; position: absolute; left: 50%; top: calc((1 - var(--v)) * 100%);
+      width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%, -50%);
+      background: #8fb4e8; box-shadow: 0 0 0 1.5px #181b20, 0 0 0 2.5px #8fb4e8;
+    }
+    .control.horizontal:focus-visible::after { left: calc(var(--v) * 100%); top: 50%; }
+    /* CSS fallback matching shared 300x365 geometry */
+    .fb-rail { position: absolute; width: 4.5px; border-radius: 2.5px; background: linear-gradient(90deg, #0d0f12, #181b20, #0d0f12); box-shadow: inset 0 1px 1px #000000bb, 1px 0 0 #ffffff12; }
+    .fb-line { position: absolute; width: 2.2px; background: #dde2e8; box-shadow: 0 0 1px #00000088; }
+    .fb-hrail { position: absolute; height: 5px; border-radius: 4px; background: linear-gradient(#0d0f12, #181b20, #1f2329); box-shadow: inset 0 1px 1px #000000bb, 0 1px 0 #ffffff14; }
+    .fb-thumb {
+      position: absolute; border: 1px solid #3c424b; border-radius: 10px;
+      background: linear-gradient(148deg, #3c424b 6%, #272b31 54%, #181b20 100%);
+      box-shadow: 3px 4px 10px #00000099, -1px -1px 2px #ffffff18, inset 0 1px 1px #ffffff22;
+    }
+    .fb-thumb::after {
+      content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 68%; height: 4px; border-radius: 3px; background: #edf0f4;
+      box-shadow: 0 0 0 .5px #0b0d10, 0 1px 1px #00000088;
+    }
+  </style>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body>
+  <main class="panel" id="panel" aria-label="4-band equalizer and low-cut frequency">
+    <div class="grain" aria-hidden="true"></div>
+    <div id="fallback" aria-hidden="true"></div>
+    <div id="webgl" aria-hidden="true"></div>
+    <span class="name" style="left:15.333%">Low</span>
+    <span class="name" style="left:38.333%">Mid</span>
+    <span class="name" style="left:61.333%">High</span>
+    <span class="name" style="left:84.333%">Air</span>
+    <output class="frequency" id="frequency" aria-live="off">263</output>
+    <span class="lowcut-label">Low-Cut</span>
+  </main>
+
+  <script>
+    // /eq-sliders-themes/eq-sliders-black.html : shared pixel-space geometry and interactions
+    (() => {
+      'use strict';
+      const W = 300, H = 365;
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+      const config = [
+        { id: 'low', label: 'Low', axis: 'y', x: 46, top: 24, bottom: 186, value: 43 },
+        { id: 'mid', label: 'Mid', axis: 'y', x: 115, top: 24, bottom: 186, value: 65 },
+        { id: 'high', label: 'High', axis: 'y', x: 184, top: 24, bottom: 186, value: 43 },
+        { id: 'air', label: 'Air', axis: 'y', x: 253, top: 24, bottom: 186, value: 29 },
+        { id: 'lowcut', label: 'Low-Cut', axis: 'x', left: 36, right: 264, y: 309, value: 50 }
+      ];
+      const panel = document.querySelector('#panel');
+      const fallback = document.querySelector('#fallback');
+      const freq = document.querySelector('#frequency');
+      const node = (tag, cls, css) => {
+        const el = document.createElement(tag);
+        el.className = cls;
+        Object.assign(el.style, css);
+        return el;
+      };
+      const pX = n => (n / W * 100) + '%';
+      const pY = n => (n / H * 100) + '%';
+      const handleY = c => c.bottom - (c.bottom - c.top) * c.value / 100;
+      const handleX = c => c.left + (c.right - c.left) * c.value / 100;
+      const fallbackRefs = new Map();
+
+      for (const c of config) {
+        const control = node('div', 'control' + (c.axis === 'x' ? ' horizontal' : ''), {});
+        control.dataset.slider = c.id;
+        control.tabIndex = 0;
+        control.setAttribute('role', 'slider');
+        control.setAttribute('aria-label', c.label);
+        control.setAttribute('aria-valuemin', '0');
+        control.setAttribute('aria-valuemax', '100');
+        const hit = c.axis === 'y'
+          ? { left: pX(c.x - 20), top: pY(c.top), width: pX(40), height: pY(c.bottom - c.top) }
+          : { left: pX(c.left), top: pY(c.y - 16), width: pX(c.right - c.left), height: pY(32) };
+        Object.assign(control.style, hit);
+        panel.appendChild(control);
+        c.control = control;
+
+        if (c.axis === 'y') {
+          const rail = node('div', 'fb-rail', { left: pX(c.x - 2.25), top: pY(c.top), height: pY(c.bottom - c.top) });
+          const line = node('div', 'fb-line', { left: pX(c.x - 1.1) });
+          const thumb = node('div', 'fb-thumb', { width: pX(36), height: pY(19) });
+          fallback.append(rail, line, thumb);
+          fallbackRefs.set(c.id, { line, thumb });
+        } else {
+          const rail = node('div', 'fb-hrail', { left: pX(c.left), top: pY(c.y - 2.5), width: pX(c.right - c.left) });
+          const thumb = node('div', 'fb-thumb', { width: pX(31), height: pY(20) });
+          fallback.append(rail, thumb);
+          fallbackRefs.set(c.id, { thumb });
+        }
+      }
+
+      function refresh() {
+        for (const c of config) {
+          c.control.setAttribute('aria-valuenow', String(Math.round(c.value)));
+          c.control.style.setProperty('--v', String(c.value / 100));
+          const f = fallbackRefs.get(c.id);
+          if (c.axis === 'y') {
+            const y = handleY(c);
+            Object.assign(f.line.style, { top: pY(y), height: pY(c.bottom - y) });
+            Object.assign(f.thumb.style, { left: pX(c.x - 18), top: pY(y - 9.5) });
+          } else {
+            Object.assign(f.thumb.style, { left: pX(handleX(c) - 15.5), top: pY(c.y - 10) });
+          }
+        }
+        const v = config.find(c => c.id === 'lowcut').value;
+        freq.value = String(Math.round(26 + v / 100 * 474));
+        if (typeof window.__eqRender === 'function') window.__eqRender(config);
+      }
+
+      function change(c, v) {
+        c.value = clamp(v, 0, 100);
+        refresh();
+        window.dispatchEvent(new CustomEvent('eqchange', {
+          detail: Object.fromEntries(config.map(s => [s.id, s.value]))
+        }));
+      }
+
+      let active = null;
+      function positionValue(c, e) {
+        const r = panel.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width * W;
+        const y = (e.clientY - r.top) / r.height * H;
+        return c.axis === 'y'
+          ? (c.bottom - y) / (c.bottom - c.top) * 100
+          : (x - c.left) / (c.right - c.left) * 100;
+      }
+
+      for (const c of config) {
+        const el = c.control;
+        el.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          active = c;
+          el.setPointerCapture(e.pointerId);
+          change(c, positionValue(c, e));
+        });
+        el.addEventListener('pointermove', e => { if (active === c) change(c, positionValue(c, e)); });
+        const end = () => { if (active === c) active = null; };
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+        el.addEventListener('lostpointercapture', end);
+        el.addEventListener('keydown', e => {
+          let d = 0;
+          if (e.key === 'Home') { change(c, 0); e.preventDefault(); return; }
+          if (e.key === 'End') { change(c, 100); e.preventDefault(); return; }
+          if (e.key === 'PageUp') d = 10;
+          else if (e.key === 'PageDown') d = -10;
+          else if (e.key === (c.axis === 'y' ? 'ArrowUp' : 'ArrowRight')) d = 1;
+          else if (e.key === (c.axis === 'y' ? 'ArrowDown' : 'ArrowLeft')) d = -1;
+          if (d) { change(c, c.value + d); e.preventDefault(); }
+        });
+      }
+
+      window.EQSliders = {
+        getValues: () => Object.fromEntries(config.map(c => [c.id, c.value])),
+        setValue: (id, v) => {
+          const c = config.find(x => x.id === id);
+          if (c && Number.isFinite(Number(v))) change(c, Number(v));
+        }
+      };
+      window.__eqConfig = config;
+      refresh();
+    })();
+  </script>
+
+  <script type="module">
+    // /eq-sliders-themes/eq-sliders-black.html : Photoreal Three.js renderer (300 x 365 coordinate space)
+    import * as THREE from 'three';
+
+    const W = 300, H = 365;
+    const panel = document.querySelector('#panel');
+    const mount = document.querySelector('#webgl');
+    const disposables = [];
+    const track = item => { disposables.push(item); return item; };
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      console.warn('3D unavailable: CSS fallback stays active.', err);
+    }
+
+    if (renderer) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.25));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.28;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      mount.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(0, W, H, 0, 0.1, 1400);
+      camera.position.set(0, 0, 600);
+      camera.lookAt(0, 0, 0);
+
+      // ── Studio Environment Map (Black Anodized CNC Aluminum) ──────────────────
+      function createStudioEnvironment() {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x0b0d10);
+
+        const addPanel = (color, intensity, pos, size) => {
+          const geo = new THREE.PlaneGeometry(size[0], size[1]);
+          const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(color).multiplyScalar(intensity),
+            side: THREE.DoubleSide,
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(pos[0], pos[1], pos[2]);
+          mesh.lookAt(0, 0, 0);
+          envScene.add(mesh);
+          return () => { geo.dispose(); mat.dispose(); };
+        };
+
+        const cleanup = [
+          addPanel(0xfffcf7, 3.1, [-6.5, 7.5, 7.5], [9.5, 7.0]),
+          addPanel(0xffffff, 4.2, [-3.0, 4.6, 8.8], [2.2, 5.5]),
+          addPanel(0xb8cee4, 1.65, [7.2, -5.8, 3.2], [8.0, 6.5]),
+          addPanel(0x707884, 0.95, [0.5, 2.0, 10.5], [11.0, 11.0]),
+          addPanel(0x4b535e, 0.75, [-7.5, -3.5, 2.4], [5.0, 6.0]),
+        ];
+
+        const rt = pmrem.fromScene(envScene, 0.032);
+        cleanup.forEach(fn => fn());
+        pmrem.dispose();
+        return rt;
+      }
+
+      const envRT = track(createStudioEnvironment());
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 1.05;
+
+      // ── Studio Lights & Directional Hardware Shadows ──────────────────────────
+      scene.add(new THREE.HemisphereLight(0xdce2ea, 0x22262b, 0.42));
+
+      const keyLight = new THREE.DirectionalLight(0xfffdf9, 2.45);
+      keyLight.position.set(W * 0.5 - 260, H * 0.5 + 370, 560);
+      keyLight.target.position.set(W * 0.5, H * 0.5, 0);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -210;
+      keyLight.shadow.camera.right = 210;
+      keyLight.shadow.camera.top = 230;
+      keyLight.shadow.camera.bottom = -230;
+      keyLight.shadow.camera.near = 100;
+      keyLight.shadow.camera.far = 1200;
+      keyLight.shadow.bias = -0.0002;
+      keyLight.shadow.normalBias = 0.45;
+      keyLight.shadow.radius = 4.2;
+      scene.add(keyLight);
+      scene.add(keyLight.target);
+
+      const rimLight = new THREE.DirectionalLight(0xbfd3ea, 0.9);
+      rimLight.position.set(W * 0.5 + 320, H * 0.5 - 260, 210);
+      rimLight.target.position.set(W * 0.5, H * 0.5, 0);
+      scene.add(rimLight);
+      scene.add(rimLight.target);
+
+      // ── Procedural Brushed Metal Maps ─────────────────────────────────────────
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function createBrushedTextures(width = 512, height = 256) {
+        const rand = mulberry32(73109);
+        const hField = new Float32Array(width * height);
+        const roughCanvas = document.createElement('canvas');
+        roughCanvas.width = width; roughCanvas.height = height;
+        const rCtx = roughCanvas.getContext('2d');
+        const rImg = rCtx.createImageData(width, height);
+
+        const rowBase = new Float32Array(height);
+        for (let y = 0; y < height; y++) {
+          rowBase[y] = Math.sin(y * 0.95) * 0.25 + (rand() - 0.5) * 0.85;
+        }
+
+        for (let y = 0; y < height; y++) {
+          let streak = rowBase[y];
+          for (let x = 0; x < width; x++) {
+            streak = streak * 0.92 + (rand() - 0.5) * 0.45;
+            const h = rowBase[y] * 0.55 + streak * 0.45;
+            const idx = y * width + x;
+            hField[idx] = h;
+
+            const rough = THREE.MathUtils.clamp(0.32 + h * 0.055 + (rand() - 0.5) * 0.02, 0.14, 0.78);
+            const byte = Math.round(rough * 255);
+            const p = idx * 4;
+            rImg.data[p] = byte; rImg.data[p + 1] = byte; rImg.data[p + 2] = byte; rImg.data[p + 3] = 255;
+          }
+        }
+        rCtx.putImageData(rImg, 0, 0);
+
+        const normCanvas = document.createElement('canvas');
+        normCanvas.width = width; normCanvas.height = height;
+        const nCtx = normCanvas.getContext('2d');
+        const nImg = nCtx.createImageData(width, height);
+        const strength = 0.28;
+        for (let y = 0; y < height; y++) {
+          const ym = Math.max(0, y - 1), yp = Math.min(height - 1, y + 1);
+          for (let x = 0; x < width; x++) {
+            const xm = (x - 1 + width) % width, xp = (x + 1) % width;
+            const dx = (hField[y * width + xp] - hField[y * width + xm]) * strength;
+            const dy = (hField[yp * width + x] - hField[ym * width + x]) * strength;
+            const nx = -dx, ny = dy, nz = 1.0;
+            const inv = 1 / Math.hypot(nx, ny, nz);
+            const p = (y * width + x) * 4;
+            nImg.data[p] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 3] = 255;
+          }
+        }
+        nCtx.putImageData(nImg, 0, 0);
+
+        const normalMap = track(new THREE.CanvasTexture(normCanvas));
+        normalMap.wrapS = THREE.RepeatWrapping; normalMap.wrapT = THREE.RepeatWrapping;
+        normalMap.anisotropy = 4;
+
+        const roughnessMap = track(new THREE.CanvasTexture(roughCanvas));
+        roughnessMap.wrapS = THREE.RepeatWrapping; roughnessMap.wrapT = THREE.RepeatWrapping;
+        roughnessMap.anisotropy = 4;
+
+        return { normalMap, roughnessMap };
+      }
+
+      const brushTex = createBrushedTextures(512, 256);
+
+      // ── Materials ─────────────────────────────────────────────────────────────
+      const capMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0x22272d,
+        metalness: 0.84,
+        roughness: 1.0,
+        roughnessMap: brushTex.roughnessMap,
+        normalMap: brushTex.normalMap,
+        normalScale: new THREE.Vector2(0.38, 0.38),
+        anisotropy: 0.78,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.32,
+      }));
+      const pocketMat = track(new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.68, metalness: 0.25 }));
+      const inlayMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0xeef2f5, roughness: 0.28, metalness: 0.0, clearcoat: 0.42, clearcoatRoughness: 0.24,
+      }));
+      const slotRimMat = track(new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.38, metalness: 0.76 }));
+      const slotWellMat = track(new THREE.MeshStandardMaterial({ color: 0x0e1013, roughness: 0.72, metalness: 0.28 }));
+      const activeLineMat = track(new THREE.MeshStandardMaterial({ color: 0xdce1e7, roughness: 0.42, metalness: 0.12 }));
+      const guideLineMat = track(new THREE.MeshStandardMaterial({ color: 0x2e333b, roughness: 0.48, metalness: 0.55 }));
+
+      // Transparent Shadow Receiver on Panel Plane (z = 0)
+      const receiver = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(W + 40, H + 40)),
+        track(new THREE.ShadowMaterial({ color: 0x040507, opacity: 0.50 })),
+      );
+      receiver.position.set(W / 2, H / 2, 0);
+      receiver.receiveShadow = true;
+      scene.add(receiver);
+
+      // Soft Contact AO Shadow Texture under each Slider Cap
+      const aoCanvas = document.createElement('canvas');
+      aoCanvas.width = 128; aoCanvas.height = 64;
+      const ag = aoCanvas.getContext('2d');
+      // Fit the full gradient inside the texture with a transparent border.
+      ag.translate(64, 32);
+      ag.scale(62 / 60, 30 / 60);
+      const aGrad = ag.createRadialGradient(0, 0, 6, 0, 0, 60);
+      aGrad.addColorStop(0.0, 'rgba(18, 22, 28, 0.48)');
+      aGrad.addColorStop(0.45, 'rgba(22, 27, 34, 0.20)');
+      aGrad.addColorStop(1.0, 'rgba(22, 27, 34, 0.0)');
+      ag.fillStyle = aGrad;
+      ag.fillRect(-64, -64, 128, 128);
+      const aoTex = track(new THREE.CanvasTexture(aoCanvas));
+      const aoMat = track(new THREE.MeshBasicMaterial({
+        map: aoTex, transparent: true, depthWrite: false, toneMapped: false,
+      }));
+
+      // ── CNC Saddle Fader Cap Geometry Builder ────────────────────────────────
+      function sampleRoundedRectSkeleton(width, height, radius) {
+        const ax = Math.max(0, width / 2 - radius);
+        const ay = Math.max(0, height / 2 - radius);
+        const pts = [];
+        const addArc = (cx, cy, startA, endA, segs) => {
+          for (let i = 0; i < segs; i++) {
+            const a = startA + (endA - startA) * (i / segs);
+            pts.push({ sx: cx, sy: cy, nx: Math.cos(a), ny: Math.sin(a) });
+          }
+        };
+        const addEdge = (x0, y0, x1, y1, nx, ny, segs) => {
+          for (let i = 0; i < segs; i++) {
+            const t = i / segs;
+            pts.push({ sx: THREE.MathUtils.lerp(x0, x1, t), sy: THREE.MathUtils.lerp(y0, y1, t), nx, ny });
+          }
+        };
+        addEdge(ax, -ay, ax, ay, 1, 0, 4);
+        addArc(ax, ay, 0, Math.PI / 2, 12);
+        addEdge(ax, ay, -ax, ay, 0, 1, 14);
+        addArc(-ax, ay, Math.PI / 2, Math.PI, 12);
+        addEdge(-ax, ay, -ax, -ay, -1, 0, 4);
+        addArc(-ax, -ay, Math.PI, Math.PI * 1.5, 12);
+        addEdge(-ax, -ay, ax, -ay, 0, -1, 14);
+        addArc(ax, -ay, Math.PI * 1.5, Math.PI * 2, 12);
+        return pts;
+      }
+
+      function createSaddleCapMesh(width, height, axis) {
+        const group = new THREE.Group();
+        const outerR = Math.min(width, height) * 0.46;
+        const ringPts = sampleRoundedRectSkeleton(width, height, outerR);
+        const cols = ringPts.length + 1;
+
+        const saddleZ = (x, y, dishWeight) => {
+          if (dishWeight <= 0) return 0;
+          if (axis === 'y') {
+            const yn = THREE.MathUtils.clamp(y / (height * 0.42), -1, 1);
+            return dishWeight * (yn * yn * 1.15 - 0.85);
+          }
+          const xn = THREE.MathUtils.clamp(x / (width * 0.42), -1, 1);
+          return dishWeight * (xn * xn * 1.05 - 0.75);
+        };
+
+        const profile = [
+          [outerR + 0.0,  0.65, 0.0],
+          [outerR + 0.25, 1.85, 0.0],
+          [outerR - 0.15, 2.75, 0.0],
+          [outerR - 0.35, 4.10, 0.0],
+          [outerR - 0.18, 4.75, 0.0],
+          [outerR - 0.42, 6.20, 0.0],
+          [outerR - 0.25, 6.95, 0.0],
+          [outerR - 0.45, 9.05, 0.15],
+          [outerR - 0.65, 9.75, 0.35],
+          [outerR - 2.15, 11.85, 0.75],
+          [outerR - 2.85, 12.25, 0.95],
+          [outerR - 4.40, 12.15, 1.00],
+          [outerR - 6.60, 12.05, 1.00],
+          [0.0,           11.98, 1.00],
+        ];
+
+        const rows = profile.length + 1;
+        const positions = new Float32Array(rows * cols * 3);
+        const uvs = new Float32Array(rows * cols * 2);
+        const indices = [];
+
+        for (let r = 0; r < rows; r++) {
+          const isCenter = r === rows - 1;
+          const [offset, baseZ, dishW] = isCenter ? [0, 11.96, 1.0] : profile[r];
+
+          for (let c = 0; c < cols; c++) {
+            const pt = ringPts[c % ringPts.length];
+            const x = isCenter ? pt.sx * 0.85 : pt.sx + pt.nx * offset;
+            const y = isCenter ? 0 : pt.sy + pt.ny * offset;
+            const z = baseZ + saddleZ(x, y, dishW);
+
+            const idx = r * cols + c;
+            positions[idx * 3] = x;
+            positions[idx * 3 + 1] = y;
+            positions[idx * 3 + 2] = z;
+
+            uvs[idx * 2] = 0.5 + x / width;
+            uvs[idx * 2 + 1] = 0.5 + y / height;
+          }
+        }
+
+        for (let r = 0; r < rows - 1; r++) {
+          for (let c = 0; c < ringPts.length; c++) {
+            const a = r * cols + c;
+            const b = a + 1;
+            const d = (r + 1) * cols + c;
+            const e = d + 1;
+            indices.push(a, b, d);
+            indices.push(b, e, d);
+          }
+        }
+
+        const geo = track(new THREE.BufferGeometry());
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+
+        const norm = geo.attributes.normal;
+        for (let r = 0; r < rows; r++) {
+          const i0 = r * cols;
+          const i1 = r * cols + ringPts.length;
+          const nx = norm.getX(i0) + norm.getX(i1);
+          const ny = norm.getY(i0) + norm.getY(i1);
+          const nz = norm.getZ(i0) + norm.getZ(i1);
+          const len = Math.hypot(nx, ny, nz) || 1;
+          norm.setXYZ(i0, nx / len, ny / len, nz / len);
+          norm.setXYZ(i1, nx / len, ny / len, nz / len);
+        }
+        norm.needsUpdate = true;
+        geo.computeTangents();
+
+        const shade = new THREE.Mesh(track(new THREE.PlaneGeometry(width * 1.62, height * 2.05)), aoMat);
+        shade.position.set(1.6, -2.4, 0.15);
+        group.add(shade);
+
+        const capBody = new THREE.Mesh(geo, capMat);
+        capBody.castShadow = true;
+        capBody.receiveShadow = true;
+        group.add(capBody);
+
+        const buildIndicatorBar = (barW, barH, zLift, domeH, mat) => {
+          const xSegs = 20, ySegs = 8;
+          const bPos = [], bIdx = [];
+          const halfW = barW / 2, halfH = barH / 2;
+          for (let iy = 0; iy <= ySegs; iy++) {
+            const v = (iy / ySegs) * 2 - 1;
+            const y = v * halfH;
+            for (let ix = 0; ix <= xSegs; ix++) {
+              const u = (ix / xSegs) * 2 - 1;
+              const xRaw = u * halfW;
+              const distEnd = halfW - Math.abs(xRaw);
+              const endScale = distEnd < halfH
+                ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - distEnd / halfH, 2)))
+                : 1;
+              const yClamped = y * endScale;
+              const crossDome = Math.sqrt(Math.max(0, 1 - v * v)) * endScale * domeH;
+              const zSurf = 11.97 + saddleZ(xRaw, yClamped, 1.0);
+              bPos.push(xRaw, yClamped, zSurf + zLift + crossDome);
+            }
+          }
+          const bCols = xSegs + 1;
+          for (let iy = 0; iy < ySegs; iy++) {
+            for (let ix = 0; ix < xSegs; ix++) {
+              const a = iy * bCols + ix;
+              const b = a + 1;
+              const d = (iy + 1) * bCols + ix;
+              const e = d + 1;
+              bIdx.push(a, b, d);
+              bIdx.push(b, e, d);
+            }
+          }
+          const bGeo = track(new THREE.BufferGeometry());
+          bGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+          bGeo.setIndex(bIdx);
+          bGeo.computeVertexNormals();
+          return new THREE.Mesh(bGeo, mat);
+        };
+
+        group.add(buildIndicatorBar(width * 0.70, 5.2, 0.08, 0.06, pocketMat));
+        group.add(buildIndicatorBar(width * 0.66, 3.6, 0.16, 0.45, inlayMat));
+
+        return group;
+      }
+
+      // ── Assemble Rails & Sliders ──────────────────────────────────────────────
+      const Y = y => H - y;
+      const box = (w, h, d, mat) => new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat);
+      const refs = {};
+
+      for (const c of window.__eqConfig) {
+        const group = new THREE.Group();
+        scene.add(group);
+
+        if (c.axis === 'y') {
+          const len = c.bottom - c.top;
+          const cy = Y((c.bottom + c.top) / 2);
+
+          const rim = box(6.6, len + 2.2, 0.35, slotRimMat);
+          rim.position.set(c.x, cy, 0.18);
+          rim.receiveShadow = true;
+          group.add(rim);
+
+          const well = box(4.6, len, 0.55, slotWellMat);
+          well.position.set(c.x, cy, 0.35);
+          well.receiveShadow = true;
+          group.add(well);
+
+          const filled = box(2.2, 1, 0.45, activeLineMat);
+          filled.position.z = 0.62;
+          filled.receiveShadow = true;
+          group.add(filled);
+
+          const grip = createSaddleCapMesh(36, 19, 'y');
+          group.add(grip);
+          refs[c.id] = { group, filled, grip };
+        } else {
+          const len = c.right - c.left;
+          const cx = (c.left + c.right) / 2;
+
+          const rim = box(len + 2.2, 6.8, 0.35, slotRimMat);
+          rim.position.set(cx, Y(c.y), 0.18);
+          rim.receiveShadow = true;
+          group.add(rim);
+
+          const well = box(len, 4.8, 0.55, slotWellMat);
+          well.position.set(cx, Y(c.y), 0.35);
+          well.receiveShadow = true;
+          group.add(well);
+
+          const guide = box(len - 2, 1.2, 0.3, guideLineMat);
+          guide.position.set(cx, Y(c.y), 0.56);
+          guide.receiveShadow = true;
+          group.add(guide);
+
+          const grip = createSaddleCapMesh(31, 20, 'x');
+          group.add(grip);
+          refs[c.id] = { group, grip };
+        }
+      }
+
+      function redraw(config = window.__eqConfig) {
+        for (const c of config) {
+          const r = refs[c.id];
+          if (c.axis === 'y') {
+            const cy = c.bottom - (c.bottom - c.top) * c.value / 100;
+            r.grip.position.set(c.x, Y(cy), 0);
+            const len = Math.max(0.1, c.bottom - cy);
+            r.filled.scale.y = len;
+            r.filled.position.set(c.x, Y((c.bottom + cy) / 2), 0.62);
+          } else {
+            const cx = c.left + (c.right - c.left) * c.value / 100;
+            r.grip.position.set(cx, Y(c.y), 0);
+          }
+        }
+        renderer.render(scene, camera);
+      }
+
+      function resize() {
+        const w = panel.clientWidth, h = panel.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        renderer.setSize(w, h, false);
+        camera.left = 0; camera.right = W; camera.top = H; camera.bottom = 0;
+        camera.updateProjectionMatrix();
+        redraw();
+      }
+
+      window.__eqRender = redraw;
+      const observer = new ResizeObserver(resize);
+      observer.observe(panel);
+      resize();
+      panel.classList.add('webgl-ready');
+
+      window.addEventListener('pagehide', () => {
+        observer.disconnect();
+        disposables.forEach(item => item.dispose?.());
+        renderer.dispose();
+      }, { once: true });
+    }
+  </script>
+</body>
+</html>

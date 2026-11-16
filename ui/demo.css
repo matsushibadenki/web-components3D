@@ -22,10 +22,14 @@ select { font-size: 12px; padding: 0 5px; }
 button:disabled { opacity: .5; cursor: wait; }
 .tools :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .rack {
+  --rack-gap: 6px;
+  --module-radius: 7px;
+  --control-row: 136px;
+  --progress-row: 108px;
   display: grid;
   grid-template-columns: minmax(112px, 1fr) minmax(94px, .72fr) minmax(200px, 1.7fr);
-  gap: 5px;
-  padding: 7px;
+  gap: var(--rack-gap);
+  padding: var(--rack-gap);
   border: 1px solid var(--edge);
   border-radius: 9px;
   background: var(--chassis);
@@ -37,7 +41,7 @@ button:disabled { opacity: .5; cursor: wait; }
   min-height: 0;
   padding: 8px 12px 16px;
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: var(--module-radius);
   background:
     repeating-linear-gradient(0deg, transparent 0 2px, var(--glint) 3px, transparent 4px 5px),
     linear-gradient(145deg, var(--panel-top), var(--panel-bottom));
@@ -55,7 +59,12 @@ button:disabled { opacity: .5; cursor: wait; }
 }
 .module::before { left: 8px; }
 .module::after { right: 8px; }
-.module > header { min-height: 20px; margin-bottom: 6px; }
+.module > header {
+  min-height: 24px;
+  margin-bottom: var(--rack-gap);
+  border-bottom: 1px solid var(--mark);
+  color: var(--module-heading, var(--text));
+}
 h2 { margin: 0; font: 650 14px var(--mono); letter-spacing: .12em; }
 .rack:has(.module:only-child) { grid-template-columns: minmax(0, 1fr); }
 .bank { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
@@ -68,7 +77,8 @@ h2 { margin: 0; font: 650 14px var(--mono); letter-spacing: .12em; }
 @media (max-width: 450px) {
   .console { margin-block: 12px; }
   .module { min-height: 0; padding-inline: 10px; }
-  .rack { --alloy-knob-size: 76px; --alloy-fader-height: 80px; }
+  .rack { --alloy-fader-height: 80px; }
+  .rack alloy-knob:not([data-size]) { --alloy-knob-size: 76px; }
 }
 
 #sample-gallery {
@@ -97,9 +107,68 @@ h2 { margin: 0; font: 650 14px var(--mono); letter-spacing: .12em; }
 .rack[data-variant="simple"] .module::after { content: none; }
 .rack[data-variant="synth"] {
   background: var(--panel-bottom);
-  border-inline: 5px solid var(--wood);
+  border-inline-color: var(--wood);
   box-shadow: inset 1px 0 var(--wood-edge), inset -1px 0 var(--wood-edge);
 }
-.rack[data-variant="synth"] h2 { color: var(--accent); }
+.rack[data-variant="synth"] { --module-heading: var(--accent); }
 
-.push-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-block-start: 8px; }
+.push-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--rack-gap);
+}
+
+.module-body { min-width: 0; }
+.module[data-panel="drive"] .module-body,
+.module[data-panel="adv"] .module-body {
+  display: grid;
+  grid-template-rows: repeat(2, var(--control-row));
+  align-items: center;
+}
+.module[data-panel="eq"] .module-body {
+  display: grid;
+  height: calc(2 * var(--control-row));
+  align-content: center;
+}
+.module[data-panel="progressbar"] { grid-column: 1 / -1; }
+.module[data-panel="progressbar"] .module-body {
+  display: grid;
+  height: var(--progress-row);
+  place-content: center;
+  justify-items: center;
+  grid-template-columns: minmax(0, 324px);
+  gap: 8px;
+}
+.progress-actions { display: flex; gap: var(--rack-gap); }
+.progress-actions button {
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: var(--cap);
+  color: var(--motion-readout, var(--text));
+  font-size: 11px;
+  min-height: 28px;
+}
+.progress-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-variant="analog"] .progress-actions button { color: var(--analog-yellow); }
+.push-buttons alloy-push-button { min-width: 0; }
+
+.rack[data-variant="analog"] { background: var(--analog-black); }
+[data-variant="analog"] .module {
+  background: var(--analog-blue);
+  color: var(--analog-ink);
+}
+[data-variant="analog"] .module:nth-child(even) { background: var(--analog-yellow); }
+.rack[data-variant="motion"] { background: var(--well); }
+[data-variant="motion"] .module {
+  box-shadow: inset 0 0 0 1px var(--rim), inset 0 2px 0 var(--light);
+}
+
+/* Use the same switch envelope in the comparison racks. */
+.rack alloy-switch .rocker {
+  width: min(100%, 68px);
+  height: 34px;
+}

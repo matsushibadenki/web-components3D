@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e2e6ea">
+  <title>Progress Bar / White / Photoreal Three.js</title>
+  <style>
+    /* /progress-bar-themes/progress-bar-white.html */
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100svh; padding: 18px;
+      display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 35%, #23272e 0%, #14171c 100%);
+      color: #e7ebef;
+    }
+    .workspace {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      width: 100%;
+    }
+    .panel {
+      position: relative;
+      width: min(360px, calc(100vw - 36px));
+      aspect-ratio: 360 / 142;
+      overflow: hidden; isolation: isolate; contain: layout paint;
+      border-radius: 2px;
+      background: linear-gradient(142deg, #edf0f3 0%, #e1e5ea 48%, #d4d9df 100%);
+      box-shadow:
+        0 22px 64px #00000070,
+        0 4px 14px #00000048,
+        inset 0 1px 0 #ffffffcc,
+        inset 0 -1px 0 #00000024,
+        inset 0 0 1px #00000018;
+      user-select: none; -webkit-user-select: none;
+      touch-action: none; container-type: inline-size;
+    }
+    .grain {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .36;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, .14) 0px,
+          rgba(255, 255, 255, .14) 1px,
+          rgba(0, 0, 0, .022) 1px,
+          rgba(0, 0, 0, .022) 2px
+        ),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 110'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+    }
+    #webgl, #fallback { position: absolute; inset: 0; pointer-events: none; }
+    #webgl { z-index: 2; }
+    #webgl canvas { display: block; width: 100%; height: 100%; }
+    #fallback { z-index: 1; }
+    .panel.webgl-ready #fallback { display: none; }
+
+    .header-title {
+      position: absolute; left: 8.9%; top: 20.5%; z-index: 4;
+      font-size: min(12px, 3.35cqw); font-weight: 700; letter-spacing: .12em;
+      color: #24292f; text-shadow: 0 1px 0 #ffffffa8;
+      pointer-events: none;
+    }
+    .header-value {
+      position: absolute; right: 8.9%; top: 16.5%; z-index: 4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: min(20px, 5.5cqw); font-weight: 700; line-height: 1;
+      font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+      color: #1f242a; text-shadow: 0 1px 0 #ffffffa8;
+      pointer-events: none;
+    }
+    .header-value .pct { font-size: .62em; font-weight: 600; opacity: .65; margin-left: 1px; }
+
+    .scale-ticks {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 3; pointer-events: none;
+    }
+    .scale-ticks line {
+      stroke: #262b31; stroke-linecap: butt; transition: opacity .12s ease;
+    }
+    .scale-labels {
+      position: absolute; left: 8.9%; right: 8.9%; top: 76.5%; z-index: 4;
+      display: flex; justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: min(9px, 2.55cqw); font-weight: 600; color: #545c66;
+      text-shadow: 0 1px 0 #ffffff99; pointer-events: none;
+    }
+
+    .track-hit {
+      position: absolute; left: 8.0%; right: 8.0%; top: 38%; height: 34%;
+      z-index: 5; cursor: ew-resize; outline: none; touch-action: none;
+    }
+    .track-hit:focus-visible { outline: 1px solid #4e7bba; outline-offset: 2px; border-radius: 99px; }
+
+    /* CSS fallback matching 360x142 layout */
+    .fb-trough {
+      position: absolute; left: 8.888%; top: 44.366%; width: 82.222%; height: 15.493%;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #b3bac3 0%, #c6ccd4 60%, #d4d9e0 100%);
+      box-shadow: inset 0 2px 4px #00000044, 0 1px 0 #ffffffcc, 0 0 0 1px #b8bfc8;
+      padding: 2.5px;
+    }
+    .fb-fill {
+      height: 100%; width: var(--p, 64%); min-width: 0;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #353b44 0%, #22262c 55%, #171a1f 100%);
+      box-shadow: 1px 1px 3px #00000055, inset 0 1px 0 #ffffff2a;
+    }
+
+    .demo-bar {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 10px; color: #9da6af; letter-spacing: .02em;
+    }
+    .demo-btn {
+      appearance: none; border: 1px solid #353b44; border-radius: 4px;
+      background: #1d2127; color: #d5dbe2;
+      padding: 4px 10px; font-size: 10px; font-weight: 600; cursor: pointer;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .demo-btn:hover { background: #272c34; border-color: #4a525e; }
+    .demo-btn:active { transform: translateY(1px); }
+    @media(prefers-reduced-motion: reduce) { .scale-ticks line { transition: none; } }
+  </style>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+  <main class="workspace">
+    <section class="panel" id="panel" aria-label="Progress indicator">
+      <div class="grain" aria-hidden="true"></div>
+      <div id="fallback" aria-hidden="true">
+        <div class="fb-trough"><div class="fb-fill" id="fb-fill"></div></div>
+      </div>
+      <div id="webgl" aria-hidden="true"></div>
+      <span class="header-title" aria-hidden="true">PROGRESS</span>
+      <output class="header-value" id="readout" aria-live="off">64<span class="pct">%</span></output>
+      <svg id="scale-ticks" class="scale-ticks" viewBox="0 0 360 142" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="scale-labels" aria-hidden="true">
+        <span>0</span><span>50</span><span>100</span>
+      </div>
+      <div
+        id="track-hit"
+        class="track-hit"
+        role="progressbar"
+        aria-label="Progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="64"
+        tabindex="0"
+      ></div>
+    </section>
+    <div class="demo-bar">
+      <span>バーをドラッグして調整</span>
+      <button type="button" class="demo-btn" id="btn-demo">デモ再生</button>
+      <button type="button" class="demo-btn" id="btn-reset">リセット</button>
+    </div>
+  </main>
+
+  <script>
+    // /progress-bar-themes/progress-bar-white.html : shared state, ticks & interaction
+    (() => {
+      'use strict';
+      const W = 360, H = 142;
+      const BAR_LEFT = 32, BAR_RIGHT = 328;
+      const INITIAL = 64;
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+      const panel = document.querySelector('#panel');
+      const hit = document.querySelector('#track-hit');
+      const readout = document.querySelector('#readout');
+      const fbFill = document.querySelector('#fb-fill');
+      const tickSvg = document.querySelector('#scale-ticks');
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const ticks = [];
+      const steps = 20;
+      for (let i = 0; i <= steps; i++) {
+        const x = BAR_LEFT + 9 + (BAR_RIGHT - BAR_LEFT - 18) * (i / steps);
+        const major = i % 5 === 0;
+        const y1 = 94.5;
+        const y2 = major ? 102.5 : 99.5;
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', x.toFixed(2));
+        line.setAttribute('y1', y1.toFixed(2));
+        line.setAttribute('x2', x.toFixed(2));
+        line.setAttribute('y2', y2.toFixed(2));
+        line.setAttribute('stroke-width', major ? '1.35' : '1.0');
+        tickSvg.appendChild(line);
+        ticks.push(line);
+      }
+
+      let value = INITIAL;
+      let animRaf = 0;
+
+      function applyValue(next) {
+        value = clamp(Number(next) || 0, 0, 100);
+        const rounded = Math.round(value);
+        panel.style.setProperty('--p', `${value}%`);
+        fbFill.style.width = `${value}%`;
+        readout.innerHTML = `${rounded}<span class="pct">%</span>`;
+        hit.setAttribute('aria-valuenow', String(rounded));
+        ticks.forEach((t, i) => {
+          t.style.opacity = i / steps <= value / 100 + 0.001 ? '.82' : '.22';
+        });
+        window.dispatchEvent(new CustomEvent('progresschange', {
+          detail: { value, normalized: value / 100 }
+        }));
+        if (typeof window.__progressRender === 'function') window.__progressRender(value);
+      }
+
+      function stopAnim() {
+        if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }
+      }
+
+      function animateTo(target, duration = 1200) {
+        stopAnim();
+        const startVal = value;
+        const endVal = clamp(target, 0, 100);
+        const startTime = performance.now();
+        const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+        const step = now => {
+          const t = Math.min(1, (now - startTime) / duration);
+          applyValue(startVal + (endVal - startVal) * easeOutCubic(t));
+          if (t < 1) animRaf = requestAnimationFrame(step);
+          else animRaf = 0;
+        };
+        animRaf = requestAnimationFrame(step);
+      }
+
+      function valueAtClientX(clientX) {
+        const rect = panel.getBoundingClientRect();
+        const x = (clientX - rect.left) / rect.width * W;
+        return clamp((x - BAR_LEFT) / (BAR_RIGHT - BAR_LEFT) * 100, 0, 100);
+      }
+
+      let dragging = false;
+      hit.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        stopAnim();
+        dragging = true;
+        hit.setPointerCapture(e.pointerId);
+        hit.focus({ preventScroll: true });
+        applyValue(valueAtClientX(e.clientX));
+      });
+      hit.addEventListener('pointermove', e => {
+        if (dragging) applyValue(valueAtClientX(e.clientX));
+      });
+      const endDrag = () => { dragging = false; };
+      hit.addEventListener('pointerup', endDrag);
+      hit.addEventListener('pointercancel', endDrag);
+      hit.addEventListener('lostpointercapture', endDrag);
+      hit.addEventListener('keydown', e => {
+        const map = { ArrowRight: 2, ArrowUp: 2, ArrowLeft: -2, ArrowDown: -2, PageUp: 10, PageDown: -10 };
+        if (e.key in map) {
+          e.preventDefault(); stopAnim();
+          applyValue(value + map[e.key] * (e.shiftKey ? 5 : 1));
+        } else if (e.key === 'Home') { e.preventDefault(); stopAnim(); applyValue(0); }
+        else if (e.key === 'End') { e.preventDefault(); stopAnim(); applyValue(100); }
+      });
+
+      document.querySelector('#btn-demo').addEventListener('click', () => {
+        applyValue(0);
+        animateTo(100, 2200);
+      });
+      document.querySelector('#btn-reset').addEventListener('click', () => {
+        animateTo(INITIAL, 650);
+      });
+
+      window.progressBar = {
+        get value() { return value; },
+        setValue: (next, opts = {}) => {
+          if (opts.animate) animateTo(next, opts.duration ?? 800);
+          else { stopAnim(); applyValue(next); }
+        },
+        animateTo,
+      };
+      window.__progressValue = () => value;
+      applyValue(INITIAL);
+    })();
+  </script>
+
+  <script type="module">
+    // /progress-bar-themes/progress-bar-white.html : Photoreal Three.js renderer (360 x 142)
+    import * as THREE from 'three';
+
+    const W = 360, H = 142;
+    const BAR_LEFT = 32, BAR_RIGHT = 328;
+    const BAR_CX = (BAR_LEFT + BAR_RIGHT) / 2; // 180
+    const BAR_CY = H - 74; // y=74 in top-down layout
+    const TROUGH_W = BAR_RIGHT - BAR_LEFT; // 296
+    const TROUGH_H = 22;
+
+    const panel = document.querySelector('#panel');
+    const mount = document.querySelector('#webgl');
+    const disposables = [];
+    const track = item => { disposables.push(item); return item; };
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      console.warn('3D unavailable: CSS fallback stays active.', err);
+    }
+
+    if (renderer) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.25));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      mount.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(0, W, H, 0, 0.1, 1400);
+      camera.position.set(0, 0, 600);
+      camera.lookAt(0, 0, 0);
+
+      // ── Studio Environment Map (White Ceramic / Satin Anodized) ───────────────
+      function createStudioEnvironment() {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x282d34);
+
+        const addPanel = (color, intensity, pos, size) => {
+          const geo = new THREE.PlaneGeometry(size[0], size[1]);
+          const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(color).multiplyScalar(intensity),
+            side: THREE.DoubleSide,
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(pos[0], pos[1], pos[2]);
+          mesh.lookAt(0, 0, 0);
+          envScene.add(mesh);
+          return () => { geo.dispose(); mat.dispose(); };
+        };
+
+        const cleanup = [
+          addPanel(0xfffdf9, 2.2, [-6.5, 7.5, 7.5], [9.5, 7.0]),
+          addPanel(0xffffff, 3.0, [-2.8, 4.4, 8.8], [2.4, 5.4]),
+          addPanel(0x111419, 1.0, [7.0, -5.5, 2.2], [9.0, 8.0]),
+          addPanel(0xd4e2f2, 1.2, [6.2, -5.0, 4.6], [3.5, 4.5]),
+          addPanel(0xb8c0ca, 0.85, [0.5, 2.0, 10.5], [10.0, 10.0]),
+        ];
+
+        const rt = pmrem.fromScene(envScene, 0.036);
+        cleanup.forEach(fn => fn());
+        pmrem.dispose();
+        return rt;
+      }
+
+      const envRT = track(createStudioEnvironment());
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.86;
+
+      // ── Studio Lights & High-Res Local Shadows ────────────────────────────────
+      scene.add(new THREE.HemisphereLight(0xf6f8fb, 0x626a75, 0.62));
+
+      const keyLight = new THREE.DirectionalLight(0xfffcf8, 1.72);
+      keyLight.position.set(BAR_CX - 220, BAR_CY + 340, 520);
+      keyLight.target.position.set(BAR_CX, BAR_CY, 0);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -210;
+      keyLight.shadow.camera.right = 210;
+      keyLight.shadow.camera.top = 110;
+      keyLight.shadow.camera.bottom = -110;
+      keyLight.shadow.camera.near = 100;
+      keyLight.shadow.camera.far = 1100;
+      keyLight.shadow.bias = -0.00018;
+      keyLight.shadow.normalBias = 0.35;
+      keyLight.shadow.radius = 3.8;
+      scene.add(keyLight);
+      scene.add(keyLight.target);
+
+      const rimLight = new THREE.DirectionalLight(0xcfe0f2, 0.55);
+      rimLight.position.set(BAR_CX + 300, BAR_CY - 240, 210);
+      rimLight.target.position.set(BAR_CX, BAR_CY, 0);
+      scene.add(rimLight);
+      scene.add(rimLight.target);
+
+      // ── Brushed Hairline Normal & Roughness Textures ──────────────────────────
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function createBrushedTextures(width = 512, height = 128) {
+        const rand = mulberry32(30917);
+        const hField = new Float32Array(width * height);
+        const roughCanvas = document.createElement('canvas');
+        roughCanvas.width = width; roughCanvas.height = height;
+        const rCtx = roughCanvas.getContext('2d');
+        const rImg = rCtx.createImageData(width, height);
+
+        const rowBase = new Float32Array(height);
+        for (let y = 0; y < height; y++) {
+          rowBase[y] = Math.sin(y * 0.9) * 0.24 + (rand() - 0.5) * 0.85;
+        }
+        for (let y = 0; y < height; y++) {
+          let streak = rowBase[y];
+          for (let x = 0; x < width; x++) {
+            streak = streak * 0.93 + (rand() - 0.5) * 0.42;
+            const h = rowBase[y] * 0.52 + streak * 0.48;
+            const idx = y * width + x;
+            hField[idx] = h;
+            const rough = THREE.MathUtils.clamp(0.36 + h * 0.055 + (rand() - 0.5) * 0.02, 0.14, 0.85);
+            const b = Math.round(rough * 255);
+            const p = idx * 4;
+            rImg.data[p] = b; rImg.data[p + 1] = b; rImg.data[p + 2] = b; rImg.data[p + 3] = 255;
+          }
+        }
+        rCtx.putImageData(rImg, 0, 0);
+
+        const normCanvas = document.createElement('canvas');
+        normCanvas.width = width; normCanvas.height = height;
+        const nCtx = normCanvas.getContext('2d');
+        const nImg = nCtx.createImageData(width, height);
+        const strength = 0.25;
+        for (let y = 0; y < height; y++) {
+          const ym = Math.max(0, y - 1), yp = Math.min(height - 1, y + 1);
+          for (let x = 0; x < width; x++) {
+            const xm = (x - 1 + width) % width, xp = (x + 1) % width;
+            const dx = (hField[y * width + xp] - hField[y * width + xm]) * strength;
+            const dy = (hField[yp * width + x] - hField[ym * width + x]) * strength;
+            const nx = -dx, ny = dy, nz = 1.0;
+            const inv = 1 / Math.hypot(nx, ny, nz);
+            const p = (y * width + x) * 4;
+            nImg.data[p] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 3] = 255;
+          }
+        }
+        nCtx.putImageData(nImg, 0, 0);
+
+        const normalMap = track(new THREE.CanvasTexture(normCanvas));
+        normalMap.wrapS = THREE.RepeatWrapping; normalMap.wrapT = THREE.RepeatWrapping;
+        normalMap.anisotropy = 4;
+
+        const roughnessMap = track(new THREE.CanvasTexture(roughCanvas));
+        roughnessMap.wrapS = THREE.RepeatWrapping; roughnessMap.wrapT = THREE.RepeatWrapping;
+        roughnessMap.anisotropy = 4;
+
+        return { normalMap, roughnessMap };
+      }
+
+      const brushTex = createBrushedTextures(512, 128);
+
+      // ── Capsule / Stadium Perimeter Helpers ───────────────────────────────────
+      function buildStadiumPerimeter(width, height, radius, arcSegs = 22, edgeSegs = 20) {
+        const ax = Math.max(0, width / 2 - radius);
+        const pts = [];
+        const addEdge = (x0, x1, ny) => {
+          for (let i = 0; i < edgeSegs; i++) {
+            pts.push({ sx: THREE.MathUtils.lerp(x0, x1, i / edgeSegs), sy: 0, nx: 0, ny });
+          }
+        };
+        const addArc = (cx, startA, endA) => {
+          for (let i = 0; i < arcSegs; i++) {
+            const a = startA + (endA - startA) * (i / arcSegs);
+            pts.push({ sx: cx, sy: 0, nx: Math.cos(a), ny: Math.sin(a) });
+          }
+        };
+        // CCW around stadium perimeter
+        addArc(ax, -Math.PI / 2, Math.PI / 2);
+        addEdge(ax, -ax, 1);
+        addArc(-ax, Math.PI / 2, Math.PI * 1.5);
+        addEdge(-ax, ax, -1);
+        return pts;
+      }
+
+      function createStadiumShape(w, h) {
+        const r = h / 2;
+        const ax = Math.max(0, w / 2 - r);
+        const s = new THREE.Shape();
+        s.moveTo(-ax, -r);
+        s.lineTo(ax, -r);
+        s.absarc(ax, 0, r, -Math.PI / 2, Math.PI / 2, false);
+        s.lineTo(-ax, r);
+        s.absarc(-ax, 0, r, Math.PI / 2, Math.PI * 1.5, false);
+        return s;
+      }
+
+      // ── 1) Recessed CNC Pocket (Flush at z=0, Milled Down to z=-5.6) ──────────
+      function createRecessedBezelGeometry() {
+        const outerR = TROUGH_H / 2;
+        const ringPts = buildStadiumPerimeter(TROUGH_W, TROUGH_H, outerR, 24, 24);
+        const cols = ringPts.length + 1;
+        // [radialOffsetFromSkeleton, z]
+        const profile = [
+          [outerR + 2.6,  0.0],  // Flush blend with panel plane
+          [outerR + 1.8,  0.25], // Subtle machined lip
+          [outerR + 0.4,  0.15], // Top of 45-deg chamfered rim
+          [outerR - 1.3, -1.55], // Beveled entry wall
+          [outerR - 1.6, -4.85], // Vertical pocket sidewall
+          [outerR - 2.1, -5.40], // Bottom fillet
+        ];
+        const rows = profile.length;
+        const pos = new Float32Array(rows * cols * 3);
+        const idx = [];
+
+        for (let r = 0; r < rows; r++) {
+          const [off, z] = profile[r];
+          for (let c = 0; c < cols; c++) {
+            const p = ringPts[c % ringPts.length];
+            const i = r * cols + c;
+            pos[i * 3] = p.sx + p.nx * off;
+            pos[i * 3 + 1] = p.sy + p.ny * off;
+            pos[i * 3 + 2] = z;
+          }
+        }
+        for (let r = 0; r < rows - 1; r++) {
+          for (let c = 0; c < ringPts.length; c++) {
+            const a = r * cols + c, b = a + 1, d = (r + 1) * cols + c, e = d + 1;
+            idx.push(a, b, d, b, e, d);
+          }
+        }
+        const geo = track(new THREE.BufferGeometry());
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const bezelMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0xd9dee4,
+        metalness: 0.22,
+        roughness: 0.34,
+        clearcoat: 0.15,
+        clearcoatRoughness: 0.3,
+      }));
+      const bezelMesh = new THREE.Mesh(createRecessedBezelGeometry(), bezelMat);
+      bezelMesh.position.set(BAR_CX, BAR_CY, 0);
+      bezelMesh.castShadow = true;
+      bezelMesh.receiveShadow = true;
+      scene.add(bezelMesh);
+
+      // Trough Floor (receives real shadow from upper-left pocket wall + bar slug)
+      const floorGeo = track(new THREE.ShapeGeometry(createStadiumShape(TROUGH_W - 2.6, TROUGH_H - 2.6), 24));
+      const floorMat = track(new THREE.MeshStandardMaterial({
+        color: 0xc2c8d1,
+        roughness: 0.62,
+        metalness: 0.16,
+      }));
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.position.set(BAR_CX, BAR_CY, -5.38);
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      // Subtle machined guide ribs along trough floor (20 intervals)
+      const ribMat = track(new THREE.MeshStandardMaterial({ color: 0xb1b8c2, roughness: 0.55, metalness: 0.2 }));
+      const ribGeo = track(new THREE.BoxGeometry(0.9, TROUGH_H - 6.5, 0.22));
+      for (let i = 1; i < 20; i++) {
+        const rx = BAR_LEFT + 9 + (TROUGH_W - 18) * (i / 20);
+        const rib = new THREE.Mesh(ribGeo, ribMat);
+        rib.position.set(rx, BAR_CY, -5.25);
+        rib.receiveShadow = true;
+        scene.add(rib);
+      }
+
+      // ── 2) Zero-Distortion Dynamic Chamfered 3D Progress Bar ──────────────────
+      const INNER_PAD = 2.8;
+      const SLUG_MAX_W = TROUGH_W - INNER_PAD * 2;
+      const SLUG_H = TROUGH_H - INNER_PAD * 2; // 16.4
+      const SLUG_LEFT_X = BAR_CX - SLUG_MAX_W / 2;
+
+      const slugMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0x20252b,
+        metalness: 0.72,
+        roughness: 1.0,
+        roughnessMap: brushTex.roughnessMap,
+        normalMap: brushTex.normalMap,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        anisotropy: 0.72,
+        clearcoat: 0.14,
+        clearcoatRoughness: 0.28,
+      }));
+
+      // Fixed-topology dynamic stadium mesh: preserves exact corner radius & 45-deg bevel at any %
+      const ARC_SEGS = 18;
+      const EDGE_SEGS = 18;
+      const RING_COUNT = ARC_SEGS * 2 + EDGE_SEGS * 2;
+      const COLS = RING_COUNT + 1;
+      // Profile: [insetFromOuterEdge, z]
+      const SLUG_PROFILE = [
+        [0.00, -5.25], // Base resting in trough
+        [0.00, -3.40], // Sidewall
+        [0.15, -2.95], // Chamfer start
+        [1.45, -1.65], // 45-deg diamond-cut chamfer
+        [1.90, -1.45], // Rounded top shoulder
+        [3.60, -1.52], // Slight satin dish
+        [6.20, -1.56], // Center plateau
+        [999,  -1.58], // Centerline collapse
+      ];
+      const ROWS = SLUG_PROFILE.length;
+
+      const slugPos = new Float32Array(ROWS * COLS * 3);
+      const slugUv = new Float32Array(ROWS * COLS * 2);
+      const slugIndices = [];
+      for (let r = 0; r < ROWS - 1; r++) {
+        for (let c = 0; c < RING_COUNT; c++) {
+          const a = r * COLS + c, b = a + 1, d = (r + 1) * COLS + c, e = d + 1;
+          slugIndices.push(a, b, d, b, e, d);
+        }
+      }
+      const slugGeo = track(new THREE.BufferGeometry());
+      const slugPosAttr = new THREE.BufferAttribute(slugPos, 3);
+      slugPosAttr.setUsage(THREE.DynamicDrawUsage);
+      const slugUvAttr = new THREE.BufferAttribute(slugUv, 2);
+      slugUvAttr.setUsage(THREE.DynamicDrawUsage);
+      slugGeo.setAttribute('position', slugPosAttr);
+      slugGeo.setAttribute('uv', slugUvAttr);
+      slugGeo.setIndex(slugIndices);
+
+      const slugMesh = new THREE.Mesh(slugGeo, slugMat);
+      slugMesh.castShadow = true;
+      slugMesh.receiveShadow = true;
+      scene.add(slugMesh);
+
+      // Crisp off-white indicator slit inlaid near the leading tip of the charcoal bar
+      const tipMarkerGeo = track(new THREE.BoxGeometry(1.8, SLUG_H * 0.48, 0.55));
+      const tipMarkerMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0xeef2f5, roughness: 0.28, metalness: 0.0, clearcoat: 0.4,
+      }));
+      const tipMarker = new THREE.Mesh(tipMarkerGeo, tipMarkerMat);
+      tipMarker.position.set(SLUG_LEFT_X, BAR_CY, -1.48);
+      scene.add(tipMarker);
+
+      function updateSlugGeometry(percent) {
+        const p = THREE.MathUtils.clamp(percent, 0, 100) / 100;
+        const w = SLUG_MAX_W * p;
+        if (w < 2.2) {
+          slugMesh.visible = false;
+          tipMarker.visible = false;
+          return;
+        }
+        slugMesh.visible = true;
+        const halfH = SLUG_H / 2;
+        const rMax = Math.min(halfH, w / 2);
+        const ax = Math.max(0, w / 2 - rMax);
+        const cxCenter = SLUG_LEFT_X + w / 2;
+
+        // Build ring skeleton for current width
+        const ring = [];
+        for (let i = 0; i < ARC_SEGS; i++) {
+          const a = -Math.PI / 2 + Math.PI * (i / ARC_SEGS);
+          ring.push({ sx: cxCenter + ax, nx: Math.cos(a), ny: Math.sin(a) });
+        }
+        for (let i = 0; i < EDGE_SEGS; i++) {
+          ring.push({ sx: cxCenter + THREE.MathUtils.lerp(ax, -ax, i / EDGE_SEGS), nx: 0, ny: 1 });
+        }
+        for (let i = 0; i < ARC_SEGS; i++) {
+          const a = Math.PI / 2 + Math.PI * (i / ARC_SEGS);
+          ring.push({ sx: cxCenter - ax, nx: Math.cos(a), ny: Math.sin(a) });
+        }
+        for (let i = 0; i < EDGE_SEGS; i++) {
+          ring.push({ sx: cxCenter + THREE.MathUtils.lerp(-ax, ax, i / EDGE_SEGS), nx: 0, ny: -1 });
+        }
+
+        for (let r = 0; r < ROWS; r++) {
+          const [inset, z] = SLUG_PROFILE[r];
+          const rad = Math.max(0, rMax - inset);
+          for (let c = 0; c < COLS; c++) {
+            const pt = ring[c % RING_COUNT];
+            const x = pt.sx + pt.nx * rad;
+            const y = BAR_CY + pt.ny * rad;
+            const idx = r * COLS + c;
+            slugPos[idx * 3] = x;
+            slugPos[idx * 3 + 1] = y;
+            slugPos[idx * 3 + 2] = z;
+
+            slugUv[idx * 2] = (x - SLUG_LEFT_X) / SLUG_MAX_W;
+            slugUv[idx * 2 + 1] = 0.5 + (y - BAR_CY) / SLUG_H;
+          }
+        }
+        slugPosAttr.needsUpdate = true;
+        slugUvAttr.needsUpdate = true;
+        slugGeo.computeVertexNormals();
+
+        // Weld wrap seam normals
+        const norm = slugGeo.attributes.normal;
+        for (let r = 0; r < ROWS; r++) {
+          const i0 = r * COLS;
+          const i1 = r * COLS + RING_COUNT;
+          const nx = norm.getX(i0) + norm.getX(i1);
+          const ny = norm.getY(i0) + norm.getY(i1);
+          const nz = norm.getZ(i0) + norm.getZ(i1);
+          const len = Math.hypot(nx, ny, nz) || 1;
+          norm.setXYZ(i0, nx / len, ny / len, nz / len);
+          norm.setXYZ(i1, nx / len, ny / len, nz / len);
+        }
+        norm.needsUpdate = true;
+
+        // Leading edge indicator marker
+        tipMarker.visible = w > SLUG_H * 0.9;
+        tipMarker.position.x = SLUG_LEFT_X + w - SLUG_H * 0.46;
+      }
+
+      // ── 3) Optically Clear Sapphire Lens Cover ────────────────────────────────
+      const glassGeo = track(new THREE.ShapeGeometry(createStadiumShape(TROUGH_W - 2.4, TROUGH_H - 2.4), 24));
+      const glassMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.08,
+        roughness: 0.05,
+        metalness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.8,
+        depthWrite: false,
+      }));
+      const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+      glassMesh.position.set(BAR_CX, BAR_CY, -0.45);
+      scene.add(glassMesh);
+
+      // ── Render & Resize ───────────────────────────────────────────────────────
+      function renderProgress(val) {
+        updateSlugGeometry(val);
+        renderer.render(scene, camera);
+      }
+      window.__progressRender = renderProgress;
+
+      function resize() {
+        const w = panel.clientWidth, h = panel.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        renderer.setSize(w, h, false);
+        camera.left = 0; camera.right = W; camera.top = H; camera.bottom = 0;
+        camera.updateProjectionMatrix();
+        renderProgress(window.__progressValue());
+      }
+
+      const observer = new ResizeObserver(resize);
+      observer.observe(panel);
+      resize();
+      panel.classList.add('webgl-ready');
+
+      window.addEventListener('pagehide', () => {
+        observer.disconnect();
+        disposables.forEach(item => item.dispose?.());
+        renderer.dispose();
+      }, { once: true });
+    }
+  </script>
+</body>
+</html>

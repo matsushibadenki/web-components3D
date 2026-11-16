@@ -50,16 +50,30 @@ alloy-knob label, alloy-switch > span, alloy-fader label {
   text-align: center;
   font-weight: 650;
 }
-alloy-knob output, alloy-fader output {
+alloy-knob .control-value, alloy-fader .control-value {
   font: 12px var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
-alloy-knob output {
+:is(alloy-knob, alloy-fader) .control-value {
   padding: 4px 12px;
   border-radius: 3px;
   background: var(--well);
   box-shadow: inset 0 2px 4px var(--shade), 0 1px var(--light);
+}
+:is(alloy-knob, alloy-fader) .control-value {
+  box-sizing: border-box;
+  width: 5ch;
+  padding-inline: 3px;
+  border: 0;
+  text-align: center;
+  appearance: textfield;
+}
+.control-value::-webkit-inner-spin-button,
+.control-value::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.control-value:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 alloy-knob .face {
   width: min(100%, var(--alloy-knob-size, var(--knob-size, 208px)));
@@ -69,7 +83,7 @@ alloy-knob .face {
 }
 alloy-knob[data-size="small"] { --knob-size: 120px; }
 alloy-knob[data-size="nano"] { --knob-size: 60px; }
-alloy-knob input {
+alloy-knob .face input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -103,9 +117,9 @@ alloy-knob .dial {
     inset 1px 1px 1px var(--light),
     inset -1px -1px 2px var(--shadow),
     0 0 0 1px var(--edge),
-    2px 3px 3px 1px var(--shadow),
-    21px 27px 14px 1px var(--shade),
-    39px 48px 24px 2px var(--shade);
+    1.6px 2.4px 3px 1px var(--shadow),
+    16.8px 21.6px 14px 1px var(--shade),
+    31.2px 38.4px 24px 2px var(--shade);
 }
 alloy-knob .dial::before {
   content: "";
@@ -178,7 +192,7 @@ alloy-fader .face::before {
   background: repeating-linear-gradient(to bottom, var(--mark) 0 1px, transparent 1px 12px);
   pointer-events: none;
 }
-alloy-fader input {
+alloy-fader .face input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -187,7 +201,7 @@ alloy-fader input {
   opacity: 0;
   pointer-events: none;
 }
-alloy-fader[data-axis="vertical"] input {
+alloy-fader[data-axis="vertical"] .face input {
   writing-mode: vertical-lr;
   direction: rtl;
 }
@@ -214,9 +228,9 @@ alloy-fader .fader-thumb {
     inset 1px 1px 1px var(--light),
     inset -1px -1px 2px var(--shade),
     0 0 0 1px var(--edge),
-    2px 3px 2px var(--shadow),
-    15px 21px 10px var(--shade),
-    27px 36px 16px 1px var(--shade);
+    1.6px 2.4px 2px var(--shadow),
+    12px 16.8px 10px var(--shade),
+    21.6px 28.8px 16px 1px var(--shade);
   cursor: grab;
   touch-action: none;
 }
@@ -253,7 +267,7 @@ alloy-switch .rocker:focus-visible, alloy-knob .face:has(input:focus-visible), a
 alloy-knob[data-density="compact"]:not([data-size]) {
   --knob-size: 96px;
 }
-:is(alloy-knob, alloy-fader)[data-readout="hidden"] output { display: none; }
+:is(alloy-knob, alloy-fader)[data-readout="hidden"] .control-value { display: none; }
 :is(alloy-knob, alloy-fader)[data-label="hidden"] label,
 alloy-switch[data-label="hidden"] > span {
   position: absolute;
@@ -286,23 +300,23 @@ alloy-switch[data-label="hidden"] > span {
 [data-variant="simple"] alloy-knob .dial::after {
   background: linear-gradient(var(--sample-indicator), var(--sample-indicator)) center 12% / 5% 10% no-repeat;
 }
-[data-variant="simple"] alloy-switch .rocker {
+:is([data-variant="simple"], [data-variant="studio"]) alloy-switch .rocker {
   width: min(100%, 68px);
   height: 34px;
   padding: 3px;
   border-radius: 999px;
 }
-[data-variant="simple"] alloy-switch .rocker span {
+:is([data-variant="simple"], [data-variant="studio"]) alloy-switch .rocker span {
   width: 50%;
   border-radius: 999px;
-  background: var(--sample-grip);
-  box-shadow: inset 0 1px var(--light), 0 2px 4px var(--shadow);
+  background: var(--sample-grip, var(--rocker));
+  box-shadow: inset 1px 1px 1px var(--light), inset -1px -1px 2px var(--shade), 1px 2px 4px var(--shadow);
   transform: none;
 }
-[data-variant="simple"] alloy-switch .rocker[aria-checked="true"] span {
+:is([data-variant="simple"], [data-variant="studio"]) alloy-switch .rocker[aria-checked="true"] span {
   transform: translateX(100%);
 }
-[data-variant="simple"] alloy-switch .rocker span::after { content: none; }
+:is([data-variant="simple"], [data-variant="studio"]) alloy-switch .rocker span::after { content: none; }
 [data-variant="simple"] alloy-fader .fader-thumb {
   border-radius: 5px;
   background: linear-gradient(var(--sample-indicator), var(--sample-indicator)) center / 4px 65% no-repeat, var(--sample-grip);
@@ -410,3 +424,206 @@ alloy-knob .face:hover .dial::before {
   outline: 1px solid var(--glint);
   outline-offset: -2px;
 }
+
+[data-variant="analog"] {
+  --analog-blue: #63bac8;
+  --analog-yellow: #cbc356;
+  --analog-ink: #112528;
+  --analog-metal: conic-gradient(from -45deg, #fafafa, #797e82, #e5e8eb, #565b5f, #fafafa, #74787d, #fafafa);
+  --analog-black: #151a1c;
+  --text: var(--analog-ink);
+  --muted: var(--analog-ink);
+  --mark: var(--analog-ink);
+  --edge: var(--analog-black);
+  --well: var(--analog-black);
+  --accent: #76201c;
+  --cap: linear-gradient(135deg, #4d565a, #151a1c);
+  --rocker: var(--cap);
+}
+:root[data-theme="white"] [data-variant="analog"] {
+  --analog-blue: #b4dce3;
+  --analog-yellow: #ede6a7;
+}
+[data-variant="analog"] alloy-knob .dial {
+  background: repeating-conic-gradient(var(--analog-black) 0 4deg, #343c40 4deg 6deg);
+}
+[data-variant="analog"] alloy-knob .dial::before {
+  inset: 24%;
+  background: var(--analog-metal);
+}
+[data-variant="analog"] alloy-knob .control-value { color: var(--analog-blue); }
+[data-variant="analog"] alloy-fader .fader-thumb { border-radius: 999px; }
+[data-variant="analog"] alloy-push-button { --text: #f2f4f4; }
+
+[data-variant="motion"] {
+  --panel-top: #34322e;
+  --panel-bottom: #201e1c;
+  --edge: #0b0a09;
+  --rim: #9e8b65;
+  --well: #11100e;
+  --text: #f1e0b7;
+  --muted: #c0b89f;
+  --mark: #96896c;
+  --accent: #ffc477;
+  --light: #f8e2b764;
+  --dial: conic-gradient(from -45deg, #504d46, #272624 24%, #383631 52%, #1c1b1a 76%, #504d46);
+  --cap: linear-gradient(135deg, #514b40, #292622 55%, #151413);
+  --rocker: var(--cap);
+  --motion-readout: #f1e0b7;
+  --motion-display: #0e0d0b;
+  --motion-led: #ad83ff;
+}
+:root[data-theme="white"] [data-variant="motion"] {
+  --panel-top: #eeeae2;
+  --panel-bottom: #ccc6bb;
+  --text: #29231a;
+  --muted: #544837;
+  --mark: #6c5a40;
+  --accent: #854300;
+  --light: #fff3daaa;
+}
+[data-variant="motion"] alloy-knob .dial {
+  box-shadow: 0 0 0 2px var(--edge), 2.4px 4px 7px var(--shadow), 6.4px 9.6px 14px var(--shade);
+}
+[data-variant="motion"] alloy-knob .dial::before {
+  box-shadow: inset 0 0 0 1px var(--light), 0 0 0 2px var(--rim), 0 0 0 3px var(--well);
+}
+[data-variant="motion"] alloy-knob .control-value,
+[data-variant="motion"] alloy-fader .control-value {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--motion-display);
+  color: var(--motion-readout);
+  box-shadow: inset 0 1px 3px var(--shadow), 0 1px var(--light);
+}
+[data-variant="motion"] alloy-switch .rocker,
+[data-variant="motion"] alloy-fader .fader-thumb,
+[data-variant="motion"] alloy-push-button button {
+  border-color: var(--rim);
+}
+[data-variant="motion"] alloy-push-button button { color: var(--motion-readout); }
+[data-variant="motion"] alloy-push-button[data-shape="round"] button::before {
+  background: var(--motion-led);
+  box-shadow: 0 0 5px var(--motion-led);
+}
+
+alloy-push-button[data-shape="square"] button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 5px;
+}
+alloy-push-button[data-shape="square"] button::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 3px;
+  margin: auto;
+  border-radius: 2px;
+  background: var(--muted);
+}
+[data-variant="studio"] alloy-push-button button {
+  background: radial-gradient(ellipse at 30% 20%, var(--panel-top), var(--well));
+  border-color: var(--rim);
+}
+alloy-push-button[toggle] button[aria-pressed="true"] {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px var(--shadow), 0 1px var(--light);
+}
+alloy-push-button[toggle] button:is([aria-pressed="true"], :active)::before {
+  background: var(--accent);
+  box-shadow: 0 0 5px var(--accent);
+}
+alloy-push-button[toggle] button[aria-pressed="true"]:active {
+  transform: translateY(2px);
+}
+
+alloy-progress {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  color: var(--text);
+  font: 12px var(--mono);
+}
+alloy-progress .face {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  height: 24px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left center / calc(var(--level, 0) * 100%) 10px no-repeat,
+    linear-gradient(var(--well), var(--well)) center / 100% 10px no-repeat;
+  border-radius: 5px;
+}
+alloy-progress input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+alloy-progress .face:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+alloy-progress output {
+  grid-area: 1 / 2;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-variant="studio"] {
+  --panel-top: #373f48;
+  --panel-bottom: #20252b;
+  --rim: #687681;
+  --well: #10151a;
+  --dial: radial-gradient(circle at 28% 24%, #737e87, #39424b 45%, #191e24);
+  --cap: linear-gradient(145deg, #646f79, #353e46 40%, #242c34 100%);
+  --rocker: var(--cap);
+}
+:root[data-theme="white"] [data-variant="studio"] {
+  --panel-top: #f8fafb;
+  --panel-bottom: #d7dfe5;
+  --rim: #fcfdff;
+  --well: #a1adb7;
+  --dial: radial-gradient(circle at 28% 24%, #fff, #dce5ed 50%, #9aa8b5);
+  --cap: linear-gradient(145deg, #fff, #d8e2eb 45%, #a1afbc);
+}
+[data-variant="studio"] alloy-knob .dial {
+  background: repeating-conic-gradient(from 0deg, var(--well) 0 1.5deg, var(--rim) 1.5deg 3deg);
+}
+[data-variant="studio"] alloy-knob .dial::before {
+  inset: 10%;
+  background:
+    repeating-radial-gradient(circle, transparent 0 1px, var(--glint) 1px 1.5px, transparent 1.5px 2.5px),
+    conic-gradient(from -48deg, var(--light), transparent 14% 42%, var(--glint) 53%, transparent 65% 90%, var(--light)),
+    var(--dial);
+  box-shadow: 0 0 0 1px var(--well), inset 1px 1px 2px var(--light), inset -2px -2px 3px var(--shade);
+}
+[data-variant="studio"] alloy-fader .fader-thumb {
+  border-radius: 5px;
+  border-color: var(--rim);
+  background:
+    linear-gradient(var(--text), var(--text)) center / 2px 58% no-repeat,
+    repeating-linear-gradient(0deg, transparent 0 1px, var(--glint) 1px 2px),
+    var(--cap);
+}
+[data-variant="studio"] alloy-fader[data-axis="vertical"] .fader-thumb {
+  background-size: 68% 2px, auto, auto;
+}
+
+/* A narrow bevel separates the moving parts from their recessed tracks. */
+alloy-fader[data-axis="vertical"] .face::after {
+  background: linear-gradient(90deg, var(--edge), var(--well) 45%, var(--well));
+  box-shadow: inset 1px 0 2px var(--shadow), 1px 0 var(--glint);
+}
+alloy-fader .fader-thumb::before {
+  border-top-color: var(--light);
+  border-left-color: var(--light);
+}
+
+alloy-fader .control-value { max-width: 100%; }
+[data-variant="analog"] alloy-fader .control-value { color: var(--analog-blue); }

@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e2e6ea">
+  <title>Switch / White / Photoreal Three.js</title>
+  <style>
+    /* /switch-themes/switch-white.html */
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100svh; padding: 18px;
+      display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 35%, #23272e 0%, #14171c 100%);
+      color: #e7ebef;
+    }
+    .workspace {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      width: 100%;
+    }
+    .panel {
+      position: relative;
+      width: min(196px, calc(100vw - 36px));
+      aspect-ratio: 196 / 142;
+      overflow: hidden; isolation: isolate; contain: layout paint;
+      border-radius: 2px;
+      background: linear-gradient(142deg, #edf0f3 0%, #e1e5ea 48%, #d4d9df 100%);
+      box-shadow:
+        0 22px 64px #00000070,
+        0 4px 14px #00000048,
+        inset 0 1px 0 #ffffffcc,
+        inset 0 -1px 0 #00000024,
+        inset 0 0 1px #00000018;
+      user-select: none; -webkit-user-select: none;
+      touch-action: none; container-type: inline-size;
+    }
+    .grain {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .36;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, .14) 0px,
+          rgba(255, 255, 255, .14) 1px,
+          rgba(0, 0, 0, .022) 1px,
+          rgba(0, 0, 0, .022) 2px
+        ),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 110'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+    }
+    #webgl, #fallback { position: absolute; inset: 0; pointer-events: none; }
+    #webgl { z-index: 2; }
+    #webgl canvas { display: block; width: 100%; height: 100%; }
+    #fallback { z-index: 1; }
+    .panel.webgl-ready #fallback { display: none; }
+
+    .header-title {
+      position: absolute; left: 13.5%; top: 19.8%; z-index: 4;
+      font-size: min(12px, 6.1cqw); font-weight: 700; letter-spacing: .12em;
+      color: #24292f; text-shadow: 0 1px 0 #ffffffa8;
+      pointer-events: none;
+    }
+    .state-labels {
+      position: absolute; left: 18%; right: 18%; top: 75.5%; z-index: 4;
+      display: flex; justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: min(10px, 5.1cqw); font-weight: 700; letter-spacing: .08em;
+      text-shadow: 0 1px 0 #ffffffa8; pointer-events: none;
+    }
+    .state-labels span { transition: color .16s ease, opacity .16s ease; color: #24292f; }
+    .panel[data-checked="true"] .lbl-off { opacity: .34; }
+    .panel[data-checked="true"] .lbl-on { opacity: .92; }
+    .panel[data-checked="false"] .lbl-off { opacity: .92; }
+    .panel[data-checked="false"] .lbl-on { opacity: .34; }
+
+    .switch-hit {
+      position: absolute; left: 12%; right: 12%; top: 31%; height: 42%;
+      z-index: 5; cursor: pointer; outline: none; touch-action: none;
+      border-radius: 99px;
+    }
+    .switch-hit:focus-visible { outline: 1px solid #4e7bba; outline-offset: 2px; }
+
+    /* CSS fallback */
+    .fb-led {
+      position: absolute; right: 14.5%; top: 20.5%; width: 5.5%; aspect-ratio: 1;
+      border-radius: 50%; border: 1px solid #9fa7b2;
+      background: #49505a;
+      box-shadow: inset 0 1px 2px #00000088, 0 1px 0 #ffffffcc;
+      transition: background .15s ease, box-shadow .15s ease;
+    }
+    .panel[data-checked="true"] .fb-led {
+      background: radial-gradient(circle at 38% 35%, #fff2cc 0%, #ffb74a 55%, #c97814 100%);
+      box-shadow: 0 0 6px #ffb74a99, inset 0 1px 1px #ffffffcc;
+    }
+    .fb-trough {
+      position: absolute; left: 22.96%; top: 39.44%; width: 54.08%; height: 25.35%;
+      border-radius: 99px; padding: 3px;
+      background: linear-gradient(180deg, #aab2bc 0%, #c2c9d1 65%, #d3d8df 100%);
+      box-shadow: inset 0 2px 5px #00000044, 0 1px 0 #ffffffcc, 0 0 0 1px #b6bec7;
+    }
+    .fb-knob {
+      width: 49%; height: 100%; border-radius: 99px;
+      transform: translateX(calc(var(--pos, 1) * 104%));
+      background: linear-gradient(148deg, #f3f5f7 6%, #dfe3e8 54%, #c9cfd7 100%);
+      border: 1px solid #bac1c9;
+      box-shadow: 2px 3px 6px #14181f4d, -1px -1px 2px #ffffffd9, inset 0 1px 1px #ffffffe6;
+      position: relative;
+    }
+    .fb-knob::after {
+      content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 4px; height: 56%; border-radius: 3px; background: #1e2227;
+    }
+
+    .usage {
+      margin: 0; color: #9da6af; font-size: 10px;
+      line-height: 1.5; letter-spacing: .02em; text-align: center;
+    }
+    @media(prefers-reduced-motion: reduce) {
+      .state-labels span, .fb-led { transition: none; }
+    }
+  </style>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+  <main class="workspace">
+    <section class="panel" id="panel" data-checked="true" aria-label="Power toggle switch">
+      <div class="grain" aria-hidden="true"></div>
+      <div id="fallback" aria-hidden="true">
+        <div class="fb-led"></div>
+        <div class="fb-trough"><div class="fb-knob"></div></div>
+      </div>
+      <div id="webgl" aria-hidden="true"></div>
+      <span class="header-title" aria-hidden="true">SWITCH</span>
+      <div class="state-labels" aria-hidden="true">
+        <span class="lbl-off">OFF</span>
+        <span class="lbl-on">ON</span>
+      </div>
+      <div
+        id="switch-hit"
+        class="switch-hit"
+        role="switch"
+        aria-label="Toggle switch"
+        aria-checked="true"
+        tabindex="0"
+      ></div>
+    </section>
+    <p class="usage">クリックまたはドラッグで切替 · Space / ← → キーでも操作</p>
+  </main>
+
+  <script>
+    // /switch-themes/switch-white.html : state, snap physics & interactions
+    (() => {
+      'use strict';
+      const W = 196, H = 142;
+      const TROUGH_LEFT = 45, TROUGH_RIGHT = 151;
+      const INITIAL = true;
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+      const panel = document.querySelector('#panel');
+      const hit = document.querySelector('#switch-hit');
+
+      let checked = INITIAL;
+      let pos = INITIAL ? 1 : 0; // 0 = OFF, 1 = ON (continuous during drag/snap)
+      let ledGlow = INITIAL ? 1 : 0;
+      let rafId = 0;
+
+      function syncVisual(p, glow) {
+        pos = clamp(p, 0, 1);
+        ledGlow = clamp(glow, 0, 1);
+        panel.style.setProperty('--pos', String(pos));
+        if (typeof window.__switchRender === 'function') {
+          window.__switchRender(pos, ledGlow);
+        }
+      }
+
+      function commitState(nextChecked, animate = true) {
+        const changed = checked !== Boolean(nextChecked);
+        checked = Boolean(nextChecked);
+        panel.dataset.checked = String(checked);
+        hit.setAttribute('aria-checked', String(checked));
+
+        if (changed) {
+          window.dispatchEvent(new CustomEvent('switchchange', { detail: { checked } }));
+        }
+
+        const targetPos = checked ? 1 : 0;
+        const targetGlow = checked ? 1 : 0;
+
+        if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          syncVisual(targetPos, targetGlow);
+          return;
+        }
+
+        if (rafId) cancelAnimationFrame(rafId);
+        const startPos = pos;
+        const startGlow = ledGlow;
+        const t0 = performance.now();
+        const dur = 165;
+        const easeOutQuart = t => 1 - Math.pow(1 - t, 4);
+
+        const step = now => {
+          const t = Math.min(1, (now - t0) / dur);
+          const e = easeOutQuart(t);
+          syncVisual(
+            startPos + (targetPos - startPos) * e,
+            startGlow + (targetGlow - startGlow) * e
+          );
+          if (t < 1) rafId = requestAnimationFrame(step);
+          else rafId = 0;
+        };
+        rafId = requestAnimationFrame(step);
+      }
+
+      let dragging = false;
+      let moved = false;
+      let startX = 0;
+      let startPos = pos;
+
+      hit.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        dragging = true;
+        moved = false;
+        startX = e.clientX;
+        startPos = pos;
+        hit.setPointerCapture(e.pointerId);
+        hit.focus({ preventScroll: true });
+      });
+
+      hit.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dxScreen = e.clientX - startX;
+        if (Math.abs(dxScreen) > 3) moved = true;
+        const rect = panel.getBoundingClientRect();
+        const travelPx = (TROUGH_RIGHT - TROUGH_LEFT) * 0.48 * (rect.width / W);
+        const nextP = clamp(startPos + dxScreen / Math.max(12, travelPx), 0, 1);
+        syncVisual(nextP, nextP > 0.5 ? 1 : 0);
+      });
+
+      const finishPointer = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (!moved) commitState(!checked, true);
+        else commitState(pos >= 0.5, true);
+      };
+      hit.addEventListener('pointerup', finishPointer);
+      hit.addEventListener('pointercancel', finishPointer);
+      hit.addEventListener('lostpointercapture', () => {
+        if (dragging) { dragging = false; commitState(pos >= 0.5, true); }
+      });
+
+      hit.addEventListener('keydown', e => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          commitState(!checked, true);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          commitState(true, true);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          commitState(false, true);
+        }
+      });
+
+      window.toggleSwitch = {
+        get checked() { return checked; },
+        setChecked: (val, opts = {}) => commitState(val, opts.animate ?? true),
+        toggle: (opts = {}) => commitState(!checked, opts.animate ?? true),
+      };
+      window.__switchState = () => ({ pos, ledGlow });
+      syncVisual(pos, ledGlow);
+    })();
+  </script>
+
+  <script type="module">
+    // /switch-themes/switch-white.html : Photoreal Three.js renderer (196 x 142)
+    import * as THREE from 'three';
+
+    const W = 196, H = 142;
+    const CX = W / 2;       // 98
+    const CY = H - 74;      // y=74 top-down (matches progress bar height alignment)
+    const TROUGH_W = 106;
+    const TROUGH_H = 36;
+    const KNOB_W = 48;
+    const KNOB_H = 30;
+    const TRAVEL = (TROUGH_W - 6) - KNOB_W; // 52px stroke
+
+    const LED_X = 162;
+    const LED_Y = H - 33.5;
+
+    const panel = document.querySelector('#panel');
+    const mount = document.querySelector('#webgl');
+    const disposables = [];
+    const track = item => { disposables.push(item); return item; };
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      console.warn('3D unavailable: CSS fallback stays active.', err);
+    }
+
+    if (renderer) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.25));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      mount.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(0, W, H, 0, 0.1, 1400);
+      camera.position.set(0, 0, 600);
+      camera.lookAt(0, 0, 0);
+
+      // ── Studio Environment Map (Tuned for Satin White Surface) ────────────────
+      function createStudioEnvironment() {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x282d34);
+
+        const addPanel = (color, intensity, pos, size) => {
+          const geo = new THREE.PlaneGeometry(size[0], size[1]);
+          const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(color).multiplyScalar(intensity),
+            side: THREE.DoubleSide,
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(pos[0], pos[1], pos[2]);
+          mesh.lookAt(0, 0, 0);
+          envScene.add(mesh);
+          return () => { geo.dispose(); mat.dispose(); };
+        };
+
+        const cleanup = [
+          addPanel(0xfffdf9, 2.2, [-6.5, 7.5, 7.5], [9.5, 7.0]),
+          addPanel(0xffffff, 2.9, [-2.8, 4.4, 8.8], [2.2, 5.2]),
+          addPanel(0x111419, 1.0, [7.0, -5.5, 2.2], [9.0, 8.0]),
+          addPanel(0xd4e2f2, 1.15, [6.2, -5.0, 4.6], [3.5, 4.5]),
+          addPanel(0xb8c0ca, 0.85, [0.5, 2.0, 10.5], [10.0, 10.0]),
+        ];
+
+        const rt = pmrem.fromScene(envScene, 0.036);
+        cleanup.forEach(fn => fn());
+        pmrem.dispose();
+        return rt;
+      }
+
+      const envRT = track(createStudioEnvironment());
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.85;
+
+      // ── Studio Lights & Local Hardware Shadows ────────────────────────────────
+      scene.add(new THREE.HemisphereLight(0xf6f8fb, 0x626a75, 0.62));
+
+      const keyLight = new THREE.DirectionalLight(0xfffcf8, 1.72);
+      keyLight.position.set(CX - 180, CY + 270, 420);
+      keyLight.target.position.set(CX, CY, 0);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -130;
+      keyLight.shadow.camera.right = 130;
+      keyLight.shadow.camera.top = 100;
+      keyLight.shadow.camera.bottom = -100;
+      keyLight.shadow.camera.near = 80;
+      keyLight.shadow.camera.far = 900;
+      keyLight.shadow.bias = -0.00018;
+      keyLight.shadow.normalBias = 0.32;
+      keyLight.shadow.radius = 3.8;
+      scene.add(keyLight);
+      scene.add(keyLight.target);
+
+      const rimLight = new THREE.DirectionalLight(0xcfe0f2, 0.54);
+      rimLight.position.set(CX + 220, CY - 190, 180);
+      rimLight.target.position.set(CX, CY, 0);
+      scene.add(rimLight);
+      scene.add(rimLight.target);
+
+      // Subtle localized amber spill from the pilot LED when ON
+      const ledPoint = new THREE.PointLight(0xffb548, 0, 55, 1.8);
+      ledPoint.position.set(LED_X, LED_Y, 6);
+      scene.add(ledPoint);
+
+      // ── Brushed Hairline Textures ─────────────────────────────────────────────
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function createBrushedTextures(width = 512, height = 256) {
+        const rand = mulberry32(55109);
+        const hField = new Float32Array(width * height);
+        const roughCanvas = document.createElement('canvas');
+        roughCanvas.width = width; roughCanvas.height = height;
+        const rCtx = roughCanvas.getContext('2d');
+        const rImg = rCtx.createImageData(width, height);
+
+        const colBase = new Float32Array(width);
+        for (let x = 0; x < width; x++) {
+          colBase[x] = Math.sin(x * 0.9) * 0.25 + (rand() - 0.5) * 0.85;
+        }
+        // Vertical brushed grain on switch cap (perpendicular to slide axis)
+        for (let x = 0; x < width; x++) {
+          let streak = colBase[x];
+          for (let y = 0; y < height; y++) {
+            streak = streak * 0.92 + (rand() - 0.5) * 0.45;
+            const h = colBase[x] * 0.54 + streak * 0.46;
+            const idx = y * width + x;
+            hField[idx] = h;
+            const rough = THREE.MathUtils.clamp(0.40 + h * 0.055 + (rand() - 0.5) * 0.02, 0.14, 0.85);
+            const b = Math.round(rough * 255);
+            const p = idx * 4;
+            rImg.data[p] = b; rImg.data[p + 1] = b; rImg.data[p + 2] = b; rImg.data[p + 3] = 255;
+          }
+        }
+        rCtx.putImageData(rImg, 0, 0);
+
+        const normCanvas = document.createElement('canvas');
+        normCanvas.width = width; normCanvas.height = height;
+        const nCtx = normCanvas.getContext('2d');
+        const nImg = nCtx.createImageData(width, height);
+        const strength = 0.24;
+        for (let y = 0; y < height; y++) {
+          const ym = (y - 1 + height) % height, yp = (y + 1) % height;
+          for (let x = 0; x < width; x++) {
+            const xm = Math.max(0, x - 1), xp = Math.min(width - 1, x + 1);
+            const dx = (hField[y * width + xp] - hField[y * width + xm]) * strength;
+            const dy = (hField[yp * width + x] - hField[ym * width + x]) * strength;
+            const nx = -dx, ny = dy, nz = 1.0;
+            const inv = 1 / Math.hypot(nx, ny, nz);
+            const p = (y * width + x) * 4;
+            nImg.data[p] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+            nImg.data[p + 3] = 255;
+          }
+        }
+        nCtx.putImageData(nImg, 0, 0);
+
+        const normalMap = track(new THREE.CanvasTexture(normCanvas));
+        normalMap.wrapS = THREE.RepeatWrapping; normalMap.wrapT = THREE.RepeatWrapping;
+        normalMap.anisotropy = 4;
+        const roughnessMap = track(new THREE.CanvasTexture(roughCanvas));
+        roughnessMap.wrapS = THREE.RepeatWrapping; roughnessMap.wrapT = THREE.RepeatWrapping;
+        roughnessMap.anisotropy = 4;
+        return { normalMap, roughnessMap };
+      }
+
+      const brushTex = createBrushedTextures(512, 256);
+
+      // ── Geometry Helpers ──────────────────────────────────────────────────────
+      function buildStadiumPerimeter(width, height, radius, arcSegs = 22, edgeSegs = 16) {
+        const ax = Math.max(0, width / 2 - radius);
+        const pts = [];
+        const addEdge = (x0, x1, ny) => {
+          for (let i = 0; i < edgeSegs; i++) {
+            pts.push({ sx: THREE.MathUtils.lerp(x0, x1, i / edgeSegs), sy: 0, nx: 0, ny });
+          }
+        };
+        const addArc = (cx, startA, endA) => {
+          for (let i = 0; i < arcSegs; i++) {
+            const a = startA + (endA - startA) * (i / arcSegs);
+            pts.push({ sx: cx, sy: 0, nx: Math.cos(a), ny: Math.sin(a) });
+          }
+        };
+        addArc(ax, -Math.PI / 2, Math.PI / 2);
+        addEdge(ax, -ax, 1);
+        addArc(-ax, Math.PI / 2, Math.PI * 1.5);
+        addEdge(-ax, ax, -1);
+        return pts;
+      }
+
+      function createStadiumShape(w, h, clockwise = false) {
+        const r = h / 2;
+        const ax = Math.max(0, w / 2 - r);
+        const s = new THREE.Shape();
+        if (!clockwise) {
+          s.moveTo(-ax, -r);
+          s.lineTo(ax, -r);
+          s.absarc(ax, 0, r, -Math.PI / 2, Math.PI / 2, false);
+          s.lineTo(-ax, r);
+          s.absarc(-ax, 0, r, Math.PI / 2, Math.PI * 1.5, false);
+        } else {
+          s.moveTo(-ax, -r);
+          s.absarc(-ax, 0, r, -Math.PI / 2, Math.PI / 2, true);
+          s.lineTo(ax, r);
+          s.absarc(ax, 0, r, Math.PI / 2, -Math.PI / 2, true);
+          s.lineTo(-ax, -r);
+        }
+        return s;
+      }
+
+      // ── 1) Panel Shadow Receiver (with Cutout over Pocket Well) ───────────────
+      const recShape = new THREE.Shape();
+      recShape.moveTo(-20, -20);
+      recShape.lineTo(W + 20, -20);
+      recShape.lineTo(W + 20, H + 20);
+      recShape.lineTo(-20, H + 20);
+      recShape.closePath();
+
+      const holeR = (TROUGH_H - 1.5) / 2;
+      const holeAx = (TROUGH_W - 1.5) / 2 - holeR;
+      const holePath = new THREE.Path();
+      holePath.moveTo(CX - holeAx, CY - holeR);
+      holePath.absarc(CX - holeAx, CY, holeR, -Math.PI / 2, Math.PI / 2, true);
+      holePath.lineTo(CX + holeAx, CY + holeR);
+      holePath.absarc(CX + holeAx, CY, holeR, Math.PI / 2, -Math.PI / 2, true);
+      holePath.closePath();
+      recShape.holes.push(holePath);
+
+      const receiver = new THREE.Mesh(
+        track(new THREE.ShapeGeometry(recShape, 24)),
+        track(new THREE.ShadowMaterial({ color: 0x161b22, opacity: 0.32 })),
+      );
+      receiver.position.z = 0;
+      receiver.receiveShadow = true;
+      scene.add(receiver);
+
+      // ── 2) Recessed CNC Switch Pocket & Guide Track ───────────────────────────
+      function createRecessedPocketGeometry() {
+        const outerR = TROUGH_H / 2;
+        const ringPts = buildStadiumPerimeter(TROUGH_W, TROUGH_H, outerR, 24, 20);
+        const cols = ringPts.length + 1;
+        const profile = [
+          [outerR + 2.8,  0.0],
+          [outerR + 1.8,  0.30],
+          [outerR + 0.3,  0.18],
+          [outerR - 1.5, -1.70],
+          [outerR - 1.9, -5.00],
+          [outerR - 2.5, -5.60],
+        ];
+        const rows = profile.length;
+        const pos = new Float32Array(rows * cols * 3);
+        const idx = [];
+        for (let r = 0; r < rows; r++) {
+          const [off, z] = profile[r];
+          for (let c = 0; c < cols; c++) {
+            const p = ringPts[c % ringPts.length];
+            const i = r * cols + c;
+            pos[i * 3] = p.sx + p.nx * off;
+            pos[i * 3 + 1] = p.sy + p.ny * off;
+            pos[i * 3 + 2] = z;
+          }
+        }
+        for (let r = 0; r < rows - 1; r++) {
+          for (let c = 0; c < ringPts.length; c++) {
+            const a = r * cols + c, b = a + 1, d = (r + 1) * cols + c, e = d + 1;
+            idx.push(a, b, d, b, e, d);
+          }
+        }
+        const geo = track(new THREE.BufferGeometry());
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const bezelMesh = new THREE.Mesh(
+        createRecessedPocketGeometry(),
+        track(new THREE.MeshPhysicalMaterial({
+          color: 0xd9dee4, metalness: 0.22, roughness: 0.34, clearcoat: 0.15, clearcoatRoughness: 0.30,
+        })),
+      );
+      bezelMesh.position.set(CX, CY, 0);
+      bezelMesh.castShadow = true;
+      bezelMesh.receiveShadow = true;
+      scene.add(bezelMesh);
+
+      const floorMesh = new THREE.Mesh(
+        track(new THREE.ShapeGeometry(createStadiumShape(TROUGH_W - 2.6, TROUGH_H - 2.6), 24)),
+        track(new THREE.MeshStandardMaterial({ color: 0xbac1cb, roughness: 0.64, metalness: 0.16 })),
+      );
+      floorMesh.position.set(CX, CY, -5.56);
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      // Center mechanical slide rail inside pocket floor
+      const trackGroove = new THREE.Mesh(
+        track(new THREE.BoxGeometry(TROUGH_W - 24, 3.2, 0.5)),
+        track(new THREE.MeshStandardMaterial({ color: 0x747c86, roughness: 0.65, metalness: 0.22 })),
+      );
+      trackGroove.position.set(CX, CY, -5.32);
+      trackGroove.receiveShadow = true;
+      scene.add(trackGroove);
+
+      // ── 3) Jewel Pilot LED Assembly (Top-Right Bezel + Glass Dome) ────────────
+      const ledGroup = new THREE.Group();
+      ledGroup.position.set(LED_X, LED_Y, 0);
+      scene.add(ledGroup);
+
+      const ledBezel = new THREE.Mesh(
+        track(new THREE.TorusGeometry(4.4, 0.85, 12, 48)),
+        track(new THREE.MeshPhysicalMaterial({
+          color: 0xd3d8df, metalness: 0.35, roughness: 0.28, clearcoat: 0.2,
+        })),
+      );
+      ledBezel.position.z = 0.25;
+      ledBezel.castShadow = true;
+      ledBezel.receiveShadow = true;
+      ledGroup.add(ledBezel);
+
+      const ledCoreMat = track(new THREE.MeshStandardMaterial({
+        color: 0x3b424c,
+        emissive: new THREE.Color(0xffaa33),
+        emissiveIntensity: 0.0,
+        roughness: 0.4,
+        metalness: 0.1,
+      }));
+      const ledCore = new THREE.Mesh(track(new THREE.CircleGeometry(3.7, 36)), ledCoreMat);
+      ledCore.position.z = 0.12;
+      ledGroup.add(ledCore);
+
+      // Spherical dome sapphire lens over LED core
+      const ledDomeGeo = track(new THREE.SphereGeometry(3.8, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.45));
+      ledDomeGeo.rotateX(Math.PI / 2);
+      const ledDomeMat = track(new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.36,
+        roughness: 0.06,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.9,
+      }));
+      const ledDome = new THREE.Mesh(ledDomeGeo, ledDomeMat);
+      ledDome.position.z = -0.35;
+      ledGroup.add(ledDome);
+
+      // ── 4) Heavy 3D Toggle Actuator Cap (Protrudes Above Panel & Casts Shadow)
+      const actuator = new THREE.Group();
+      actuator.position.set(CX, CY, 0);
+      scene.add(actuator);
+
+      // Soft contact AO shadow directly around knob base
+      const aoCanvas = document.createElement('canvas');
+      aoCanvas.width = 128; aoCanvas.height = 96;
+      const ag = aoCanvas.getContext('2d');
+      const aGrad = ag.createRadialGradient(64, 48, 12, 64, 48, 60);
+      aGrad.addColorStop(0.0, 'rgba(16, 20, 26, 0.56)');
+      aGrad.addColorStop(0.45, 'rgba(20, 25, 32, 0.24)');
+      aGrad.addColorStop(1.0, 'rgba(20, 25, 32, 0.0)');
+      ag.fillStyle = aGrad;
+      ag.fillRect(0, 0, 128, 96);
+      const aoTex = track(new THREE.CanvasTexture(aoCanvas));
+      const aoShade = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(KNOB_W * 1.55, KNOB_H * 1.75)),
+        track(new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, toneMapped: false })),
+      );
+      aoShade.position.set(1.8, -2.5, -5.3);
+      actuator.add(aoShade);
+
+      function buildActuatorCap() {
+        const outerR = KNOB_H * 0.46;
+        const ringPts = buildStadiumPerimeter(KNOB_W, KNOB_H, outerR, 20, 18);
+        const cols = ringPts.length + 1;
+
+        // Concave ergonomic thumb saddle along X slide axis
+        const saddleZ = (x, dishWeight) => {
+          if (dishWeight <= 0) return 0;
+          const xn = THREE.MathUtils.clamp(x / (KNOB_W * 0.42), -1, 1);
+          return dishWeight * (xn * xn * 1.55 - 1.15);
+        };
+
+        // Profile rises from inside recessed pocket (z=-4.8) up above panel (z=+6.8)
+        const profile = [
+          [outerR - 0.6, -4.85, 0.0], // Sliding base shoe inside pocket
+          [outerR + 0.1, -3.50, 0.0], // Lower flange step
+          [outerR - 0.1, -0.50, 0.0],
+          [outerR - 0.2,  3.20, 0.0], // Exposed sidewall above panel
+          [outerR - 0.5,  4.40, 0.2],
+          [outerR - 2.4,  6.55, 0.75], // 45-deg diamond-cut chamfer
+          [outerR - 3.3,  7.05, 0.95], // Rounded shoulder lip
+          [outerR - 5.8,  6.95, 1.00],
+          [outerR - 9.2,  6.85, 1.00],
+          [0.0,           6.78, 1.00],
+        ];
+        const rows = profile.length + 1;
+        const pos = new Float32Array(rows * cols * 3);
+        const uv = new Float32Array(rows * cols * 2);
+        const idx = [];
+
+        for (let r = 0; r < rows; r++) {
+          const isCenter = r === rows - 1;
+          const [off, baseZ, dishW] = isCenter ? [0, 6.76, 1.0] : profile[r];
+          for (let c = 0; c < cols; c++) {
+            const p = ringPts[c % ringPts.length];
+            const x = isCenter ? p.sx * 0.82 : p.sx + p.nx * off;
+            const y = isCenter ? 0 : p.sy + p.ny * off;
+            const z = baseZ + saddleZ(x, dishW);
+            const i = r * cols + c;
+            pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+            uv[i * 2] = 0.5 + x / KNOB_W;
+            uv[i * 2 + 1] = 0.5 + y / KNOB_H;
+          }
+        }
+        for (let r = 0; r < rows - 1; r++) {
+          for (let c = 0; c < ringPts.length; c++) {
+            const a = r * cols + c, b = a + 1, d = (r + 1) * cols + c, e = d + 1;
+            idx.push(a, b, d, b, e, d);
+          }
+        }
+
+        const geo = track(new THREE.BufferGeometry());
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+
+        const norm = geo.attributes.normal;
+        for (let r = 0; r < rows; r++) {
+          const i0 = r * cols, i1 = r * cols + ringPts.length;
+          const nx = norm.getX(i0) + norm.getX(i1);
+          const ny = norm.getY(i0) + norm.getY(i1);
+          const nz = norm.getZ(i0) + norm.getZ(i1);
+          const len = Math.hypot(nx, ny, nz) || 1;
+          norm.setXYZ(i0, nx / len, ny / len, nz / len);
+          norm.setXYZ(i1, nx / len, ny / len, nz / len);
+        }
+        norm.needsUpdate = true;
+        geo.computeTangents();
+
+        const capMat = track(new THREE.MeshPhysicalMaterial({
+          color: 0xdce0e5,
+          metalness: 0.16,
+          roughness: 1.0,
+          roughnessMap: brushTex.roughnessMap,
+          normalMap: brushTex.normalMap,
+          normalScale: new THREE.Vector2(0.32, 0.32),
+          anisotropy: 0.45,
+          clearcoat: 0.18,
+          clearcoatRoughness: 0.34,
+        }));
+        const capMesh = new THREE.Mesh(geo, capMat);
+        capMesh.castShadow = true;
+        capMesh.receiveShadow = true;
+        actuator.add(capMesh);
+
+        // Vertical capsule helper conforming to saddle curvature
+        const buildVerticalBar = (xOffset, barW, barH, zLift, domeH, mat, cast = false) => {
+          const xSegs = 8, ySegs = 18;
+          const bPos = [], bIdx = [];
+          const halfW = barW / 2, halfH = barH / 2;
+          for (let iy = 0; iy <= ySegs; iy++) {
+            const v = (iy / ySegs) * 2 - 1;
+            const y = v * halfH;
+            const distEnd = halfH - Math.abs(y);
+            const endScale = distEnd < halfW
+              ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - distEnd / halfW, 2)))
+              : 1;
+            for (let ix = 0; ix <= xSegs; ix++) {
+              const u = (ix / xSegs) * 2 - 1;
+              const xLocal = u * halfW * endScale;
+              const x = xOffset + xLocal;
+              const crossDome = Math.sqrt(Math.max(0, 1 - u * u)) * endScale * domeH;
+              const zSurf = 6.78 + saddleZ(x, 1.0);
+              bPos.push(x, y, zSurf + zLift + crossDome);
+            }
+          }
+          const bCols = xSegs + 1;
+          for (let iy = 0; iy < ySegs; iy++) {
+            for (let ix = 0; ix < xSegs; ix++) {
+              const a = iy * bCols + ix, b = a + 1, d = (iy + 1) * bCols + ix, e = d + 1;
+              bIdx.push(a, b, d, b, e, d);
+            }
+          }
+          const bGeo = track(new THREE.BufferGeometry());
+          bGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+          bGeo.setIndex(bIdx);
+          bGeo.computeVertexNormals();
+          const m = new THREE.Mesh(bGeo, mat);
+          m.castShadow = cast;
+          m.receiveShadow = true;
+          return m;
+        };
+
+        // Central milled pocket + charcoal indicator inlay
+        actuator.add(buildVerticalBar(0, 5.0, KNOB_H * 0.60, 0.06, 0.05,
+          track(new THREE.MeshStandardMaterial({ color: 0x9aa1ab, roughness: 0.62, metalness: 0.15 }))));
+        actuator.add(buildVerticalBar(0, 3.4, KNOB_H * 0.56, 0.15, 0.45,
+          track(new THREE.MeshPhysicalMaterial({ color: 0x1e2227, roughness: 0.34, metalness: 0.04, clearcoat: 0.36 }))));
+
+        // Flanking tactile grip ribs (2 on each side)
+        const ribMat = track(new THREE.MeshPhysicalMaterial({
+          color: 0xd0d5dc, metalness: 0.22, roughness: 0.36, clearcoat: 0.15,
+        }));
+        [-11.2, -7.2, 7.2, 11.2].forEach(rx => {
+          actuator.add(buildVerticalBar(rx, 1.5, KNOB_H * 0.48, 0.04, 0.42, ribMat, true));
+        });
+      }
+
+      buildActuatorCap();
+
+      // ── Render & Resize ───────────────────────────────────────────────────────
+      function renderSwitch(posVal, glowVal) {
+        actuator.position.x = CX + (posVal - 0.5) * TRAVEL;
+        ledCoreMat.emissiveIntensity = glowVal * 2.8;
+        ledCoreMat.color.setHex(0x3b424c).lerp(new THREE.Color(0xffdfa8), glowVal);
+        ledPoint.intensity = glowVal * 260;
+        renderer.render(scene, camera);
+      }
+      window.__switchRender = renderSwitch;
+
+      function resize() {
+        const w = panel.clientWidth, h = panel.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        renderer.setSize(w, h, false);
+        camera.left = 0; camera.right = W; camera.top = H; camera.bottom = 0;
+        camera.updateProjectionMatrix();
+        const s = window.__switchState();
+        renderSwitch(s.pos, s.ledGlow);
+      }
+
+      const observer = new ResizeObserver(resize);
+      observer.observe(panel);
+      resize();
+      panel.classList.add('webgl-ready');
+
+      window.addEventListener('pagehide', () => {
+        observer.disconnect();
+        disposables.forEach(item => item.dispose?.());
+        renderer.dispose();
+      }, { once: true });
+    }
+  </script>
+</body>
+</html>

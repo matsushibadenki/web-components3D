@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e2e6ea" />
+    <meta name="description" content="Three.js製のフォトリアルなアナログDRIVEノブ（ホワイト）" />
+    <title>volume-nano-white</title>
+    <style>
+/* /drive-knob/src/style.css */
+:root {
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+  font-synthesis: none;
+  --panel: #e2e6ea;
+  --level: 35;
+  --angle: -43.4deg;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; min-height: 100%; margin: 0; }
+body {
+  background: radial-gradient(circle at 50% 35%, #23272e 0%, #14171c 100%);
+  color: #e7ebef;
+}
+.workspace {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px;
+  gap: 8px;
+}
+.panel {
+  width: min(150px, calc(100vw - 20px), calc((100dvh - 40px) * .2810685));
+  aspect-ratio: 242 / 287;
+  background:
+    linear-gradient(142deg, #edf0f3 0%, #e1e5ea 48%, #d4d9df 100%);
+  box-shadow:
+    0 22px 64px #00000070,
+    0 4px 14px #00000048,
+    inset 0 1px 0 #ffffffcc,
+    inset 0 -1px 0 #00000024,
+    inset 0 0 1px #00000018;
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  container-type: inline-size;
+}
+.stage { position: absolute; inset: 0; overflow: hidden; }
+.surface-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .38;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, .14) 0px,
+      rgba(255, 255, 255, .14) 1px,
+      rgba(0, 0, 0, .022) 1px,
+      rgba(0, 0, 0, .022) 2px
+    ),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+.webgl { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.webgl canvas { display: block; width: 100%; height: 100%; }
+.drive-label {
+  position: absolute;
+  top: 84.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: clamp(19px, 8.6cqw, 40px);
+  font-weight: 800;
+  letter-spacing: .07em;
+  line-height: 1;
+  color: #24292f;
+  text-shadow: 0 1px 0 #ffffffa8, 0 -.5px 1px #00000018;
+  white-space: nowrap;
+}
+.dial-interaction {
+  position: absolute;
+  left: 50%;
+  top: 47.4%;
+  transform: translate(-50%, -50%);
+  width: 67%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  outline: none;
+  z-index: 5;
+  touch-action: none;
+}
+.dial-interaction:active { cursor: grabbing; }
+.dial-interaction:focus-visible { outline: 1px solid #2b3138b3; outline-offset: -2px; }
+.readout {
+  position: absolute;
+  z-index: 6;
+  bottom: 3.6%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(11px, 2.5cqw, 13px);
+  color: #424952;
+  letter-spacing: .025em;
+  opacity: 0;
+  transition: opacity .28s ease;
+  pointer-events: none;
+}
+.stage.show-readout .readout { opacity: .82; }
+.usage {
+  margin: 0;
+  max-width: 100%;
+  color: #9da6af;
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  text-align: center;
+}
+/* Printed dial ticks in SVG, independent of WebGL perspective/DPR. */
+.scale-ticks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+}
+.scale-ticks line {
+  stroke: #262b31;
+  stroke-linecap: butt;
+  vector-effect: none;
+  transition: opacity .12s ease;
+}
+/* Zero-network CSS fallback; replaced by 3D knob on WebGL init. */
+.fallback { position: absolute; inset: 0; z-index: 1; }
+.stage.webgl-ready .fallback { display: none; }
+.fallback-shadow {
+  position: absolute;
+  left: 50%; top: 47.4%;
+  width: 64%; aspect-ratio: 1;
+  transform: translate(-47%, -45%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #14181e80 46%, #14181e40 68%, transparent 82%);
+  filter: blur(8px);
+}
+.fallback-knob {
+  position: absolute;
+  width: 56.5%; aspect-ratio: 1;
+  left: 50%; top: 47.4%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 32deg,
+      #d6dbe0 0deg, #f3f5f7 52deg, #c1c7cf 118deg,
+      #dde1e6 190deg, #b5bcc4 255deg, #eaedf0 315deg, #d6dbe0 360deg
+    );
+  box-shadow:
+    5px 8px 13px #14181f4d,
+    10px 15px 24px #14181f33,
+    -2px -3px 6px #ffffffcc,
+    inset 0 0 0 2px #00000018;
+  border: 1px solid #c3c9d0;
+}
+.fallback-knob::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 28%, #f4f6f8 0%, #e1e5ea 55%, #cdd2d9 100%);
+  box-shadow:
+    inset 0 1px 1.5px #ffffffe6,
+    inset 0 -1px 2px #00000028,
+    0 0 0 1px #b6bcc4;
+}
+.fallback-pointer { position: absolute; inset: 0; transform: rotate(var(--angle)); }
+.fallback-indicator {
+  position: absolute;
+  width: 4.4%; height: 22%;
+  top: 7%; left: 47.8%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #1b1f24, #2d333b 50%, #171a1f);
+  box-shadow: 0 0 0 .5px #ffffff88, 0 1px 1px #00000033;
+}
+@media(max-width: 420px) { .workspace { gap: 8px; } .usage { font-size: 9px; } }
+@media(prefers-reduced-motion: reduce) {
+  .readout, .scale-ticks line { transition: none; }
+}
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main class="workspace">
+      <section class="panel" aria-label="DRIVE volume control">
+        <div id="stage" class="stage">
+          <div class="surface-grain" aria-hidden="true"></div>
+          <div id="fallback" class="fallback" aria-hidden="true">
+            <div class="fallback-shadow"></div>
+            <div class="fallback-knob">
+              <div id="fallback-pointer" class="fallback-pointer">
+                <div class="fallback-indicator"></div>
+              </div>
+            </div>
+          </div>
+          <div id="webgl" class="webgl" aria-hidden="true"></div>
+          <svg id="scale-ticks" class="scale-ticks" viewBox="0 0 450 533.6777" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+          <div class="drive-label" aria-hidden="true">DRIVE</div>
+          <div
+            id="dial-interaction"
+            class="dial-interaction"
+            role="slider"
+            aria-label="Drive level"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="35"
+            aria-valuetext="35 percent"
+            tabindex="0"
+          ></div>
+          <output id="readout" class="readout" aria-live="off">35%</output>
+        </div>
+      </section>
+      <p class="usage">ドラッグして回す · ホイールで微調整 · ← → キーでも操作</p>
+    </main>
+
+    <script>
+// /drive-knob/src/control.js
+(() => {
+  'use strict';
+
+  const START_DEG = -140;
+  const END_DEG = 140;
+  const INITIAL = 35;
+  const stage = document.querySelector('#stage');
+  const dial = document.querySelector('#dial-interaction');
+  const readout = document.querySelector('#readout');
+  const tickContainer = document.querySelector('#scale-ticks');
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  let value = INITIAL;
+  let dragging = false;
+  let hideTimer;
+  const tickEls = [];
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const centerX = 225;
+  const centerY = 533.6777 * .474;
+  const numberOfSteps = 30;
+  for (let i = 0; i <= numberOfSteps; i++) {
+    const deg = START_DEG + (END_DEG - START_DEG) * i / numberOfSteps;
+    const angle = deg * Math.PI / 180;
+    const major = i % 5 === 0;
+    const innerRadius = major ? 169.5 : 171;
+    const outerRadius = major ? 183.5 : 181;
+    const el = document.createElementNS(SVG_NS, 'line');
+    el.setAttribute('x1', (centerX + Math.sin(angle) * innerRadius).toFixed(3));
+    el.setAttribute('y1', (centerY - Math.cos(angle) * innerRadius).toFixed(3));
+    el.setAttribute('x2', (centerX + Math.sin(angle) * outerRadius).toFixed(3));
+    el.setAttribute('y2', (centerY - Math.cos(angle) * outerRadius).toFixed(3));
+    el.setAttribute('stroke-width', major ? '4.4' : '3.4');
+    tickContainer.appendChild(el);
+    tickEls.push(el);
+  }
+
+  function setValue(next, show = true) {
+    value = clamp(Number(next) || 0, 0, 100);
+    const angle = START_DEG + (END_DEG - START_DEG) * value / 100;
+    stage.style.setProperty('--angle', `${angle}deg`);
+    readout.textContent = `${Math.round(value)}%`;
+    dial.setAttribute('aria-valuenow', String(Math.round(value)));
+    dial.setAttribute('aria-valuetext', `${Math.round(value)} percent`);
+    tickEls.forEach((t, i) => {
+      t.style.opacity = i / 30 <= value / 100 ? '.88' : '.24';
+    });
+    window.dispatchEvent(new CustomEvent('drivechange', {
+      detail: { value, normalized: value / 100, angleDeg: angle }
+    }));
+    if (show) {
+      stage.classList.add('show-readout');
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (!dragging && !dial.matches(':focus-visible')) stage.classList.remove('show-readout');
+      }, 1250);
+    }
+  }
+
+  function valueAtPosition(clientX, clientY) {
+    const rect = stage.getBoundingClientRect();
+    const x = clientX - (rect.left + rect.width / 2);
+    const y = (rect.top + rect.height * .474) - clientY;
+    let angle = Math.atan2(x, y) * (180 / Math.PI);
+    if (angle > END_DEG && angle < 180) angle = END_DEG;
+    if (angle < START_DEG && angle > -180) angle = START_DEG;
+    return (clamp(angle, START_DEG, END_DEG) - START_DEG) * 100 / (END_DEG - START_DEG);
+  }
+
+  dial.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType !== 'touch') return;
+    e.preventDefault();
+    dragging = true;
+    dial.setPointerCapture(e.pointerId);
+    dial.focus({ preventScroll: true });
+    setValue(valueAtPosition(e.clientX, e.clientY));
+  });
+  dial.addEventListener('pointermove', e => {
+    if (dragging) setValue(valueAtPosition(e.clientX, e.clientY));
+  });
+  const end = () => { dragging = false; };
+  dial.addEventListener('pointerup', end);
+  dial.addEventListener('pointercancel', end);
+  dial.addEventListener('lostpointercapture', end);
+  dial.addEventListener('wheel', e => {
+    e.preventDefault();
+    setValue(value + (e.deltaY < 0 ? 2 : -2));
+  }, { passive: false });
+  dial.addEventListener('keydown', e => {
+    const keys = {
+      ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1,
+      PageUp: 10, PageDown: -10,
+    };
+    if (e.key in keys) {
+      e.preventDefault();
+      setValue(value + keys[e.key] * (e.shiftKey ? 5 : 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault(); setValue(0);
+    } else if (e.key === 'End') {
+      e.preventDefault(); setValue(100);
+    }
+  });
+  dial.addEventListener('dblclick', () => setValue(INITIAL));
+
+  window.driveKnob = {
+    get value() { return value; },
+    setValue: (next) => setValue(next),
+  };
+  setValue(INITIAL, false);
+})();
+    </script>
+
+    <script type="module">
+// /drive-knob/src/main.js
+import * as THREE from 'three';
+
+const stage = document.querySelector('#stage');
+const mount = document.querySelector('#webgl');
+const START = -140;
+const END = 140;
+const INITIAL_VALUE = window.driveKnob?.value ?? 35;
+const radians = deg => deg * Math.PI / 180;
+
+const disposables = [];
+const track = (item) => { disposables.push(item); return item; };
+
+// ── Renderer & Scene ──────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({
+  alpha: true,
+  antialias: true,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.25));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+mount.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const visibleHeight = 4.40;
+const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 50);
+camera.position.set(0, 0, 12);
+camera.lookAt(0, 0, 0);
+
+// ── Procedural Studio Environment Map (Tuned for White Ceramic / Anodized) ────
+// Darker studio walls preserve rich shadow-side contrast on white surfaces,
+// while softboxes provide clean highlights without clipping knurled detail.
+function createStudioEnvironment() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x282d34);
+
+  const addPanel = (color, intensity, pos, size) => {
+    const geo = new THREE.PlaneGeometry(size[0], size[1]);
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(intensity),
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.lookAt(0, 0, 0);
+    envScene.add(mesh);
+    return () => { geo.dispose(); mat.dispose(); };
+  };
+
+  const cleanupFns = [
+    // Primary upper-left studio softbox
+    addPanel(0xfffdf9, 2.2, [-6.5, 7.5, 7.5], [9.5, 7.0]),
+    // Crisp specular strip for chamfered bevel highlight
+    addPanel(0xffffff, 2.8, [-2.8, 4.4, 8.8], [2.2, 5.2]),
+    // Subtle dark negative fill on right-lower side for crisp form definition
+    addPanel(0x111419, 1.0, [7.0, -5.5, 2.2], [9.0, 8.0]),
+    // Cool rim edge kicker
+    addPanel(0xd4e2f2, 1.15, [6.2, -5.0, 4.6], [3.5, 4.5]),
+    // Soft overhead ambient bounce
+    addPanel(0xb8c0ca, 0.85, [0.5, 2.0, 10.5], [10.0, 10.0]),
+  ];
+
+  const envRT = pmrem.fromScene(envScene, 0.036);
+  cleanupFns.forEach(fn => fn());
+  pmrem.dispose();
+  return envRT;
+}
+
+const envRT = track(createStudioEnvironment());
+scene.environment = envRT.texture;
+scene.environmentIntensity = 0.85;
+
+// ── Studio Lights ─────────────────────────────────────────────────────────────
+const hemi = new THREE.HemisphereLight(0xf6f8fb, 0x626a75, 0.62);
+scene.add(hemi);
+
+const keyLight = new THREE.DirectionalLight(0xfffcf8, 1.72);
+keyLight.position.set(-3.6, 5.2, 7.6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.left = -2.6;
+keyLight.shadow.camera.right = 2.6;
+keyLight.shadow.camera.top = 2.6;
+keyLight.shadow.camera.bottom = -2.6;
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 22;
+keyLight.shadow.bias = -0.0001;
+keyLight.shadow.normalBias = 0.008;
+keyLight.shadow.radius = 4.4;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xcfe0f2, 0.52);
+rimLight.position.set(4.5, -3.6, 2.8);
+scene.add(rimLight);
+
+// ── Deterministic PRNG for Crisp Procedural Maps ──────────────────────────────
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ── Procedural Textures: Concentric Spun Satin & Fine Ceramic Blast ───────────
+function createSpunTopTextures(size = 1024) {
+  const rand = mulberry32(42819);
+  const half = size / 2;
+  const maxR = half;
+
+  const radialTable = new Float32Array(maxR + 4);
+  for (let r = 0; r < radialTable.length; r++) {
+    const fine = Math.sin(r * 1.65) * 0.35 + Math.sin(r * 3.9 + 1.2) * 0.25;
+    const grain = (rand() - 0.5) * 0.9;
+    radialTable[r] = fine * 0.45 + grain * 0.55;
+  }
+
+  const heightField = new Float32Array(size * size);
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d');
+  const rImg = rCtx.createImageData(size, size);
+
+  const anisoCanvas = document.createElement('canvas');
+  anisoCanvas.width = size;
+  anisoCanvas.height = size;
+  const aCtx = anisoCanvas.getContext('2d');
+  const aImg = aCtx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    const dy = (y + 0.5) - half;
+    const nyCoord = -dy / half;
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5) - half;
+      const nxCoord = dx / half;
+      const distPx = Math.hypot(dx, dy);
+      const rNorm = Math.hypot(nxCoord, nyCoord);
+
+      const idx = y * size + x;
+      const p = idx * 4;
+
+      const rFloor = Math.min(maxR, Math.floor(distPx));
+      const rFrac = distPx - rFloor;
+      const latheH = radialTable[rFloor] * (1 - rFrac) + radialTable[rFloor + 1] * rFrac;
+      const angle = Math.atan2(nyCoord, nxCoord);
+      const chatter = Math.sin(angle * 3 + rNorm * 40) * 0.08 + (rand() - 0.5) * 0.16;
+
+      const topMask = 1 - THREE.MathUtils.smoothstep(rNorm, 0.81, 0.86);
+      heightField[idx] = (latheH * topMask + chatter * 0.35) * 0.85;
+
+      // Satin spun top (~0.38) + sharper polished chamfer (~0.21)
+      const chamferFactor = THREE.MathUtils.smoothstep(rNorm, 0.825, 0.865);
+      const baseRough = THREE.MathUtils.lerp(0.38 + latheH * 0.045, 0.21, chamferFactor);
+      const roughByte = Math.round(THREE.MathUtils.clamp(baseRough + (rand() - 0.5) * 0.025, 0.10, 0.9) * 255);
+      rImg.data[p] = roughByte;
+      rImg.data[p + 1] = roughByte;
+      rImg.data[p + 2] = roughByte;
+      rImg.data[p + 3] = 255;
+
+      let tx = 0;
+      let ty = 1;
+      if (rNorm > 0.002) {
+        tx = -nyCoord / rNorm;
+        ty = nxCoord / rNorm;
+      }
+      const centerFade = THREE.MathUtils.smoothstep(rNorm, 0.015, 0.09);
+      const chamferFade = 1 - THREE.MathUtils.smoothstep(rNorm, 0.82, 0.87) * 0.55;
+      const strength = centerFade * chamferFade;
+
+      aImg.data[p] = Math.round((tx * 0.5 + 0.5) * 255);
+      aImg.data[p + 1] = Math.round((ty * 0.5 + 0.5) * 255);
+      aImg.data[p + 2] = Math.round(strength * 255);
+      aImg.data[p + 3] = 255;
+    }
+  }
+  rCtx.putImageData(rImg, 0, 0);
+  aCtx.putImageData(aImg, 0, 0);
+
+  const normCanvas = document.createElement('canvas');
+  normCanvas.width = size;
+  normCanvas.height = size;
+  const nCtx = normCanvas.getContext('2d');
+  const nImg = nCtx.createImageData(size, size);
+  const strength = 0.28;
+
+  for (let y = 0; y < size; y++) {
+    const ym = Math.max(0, y - 1);
+    const yp = Math.min(size - 1, y + 1);
+    for (let x = 0; x < size; x++) {
+      const xm = Math.max(0, x - 1);
+      const xp = Math.min(size - 1, x + 1);
+      const dx = (heightField[y * size + xp] - heightField[y * size + xm]) * strength;
+      const dy = (heightField[yp * size + x] - heightField[ym * size + x]) * strength;
+      const nx = -dx;
+      const ny = dy;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(nx, ny, nz);
+      const p = (y * size + x) * 4;
+      nImg.data[p] = Math.round((nx * invLen * 0.5 + 0.5) * 255);
+      nImg.data[p + 1] = Math.round((ny * invLen * 0.5 + 0.5) * 255);
+      nImg.data[p + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
+      nImg.data[p + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+
+  const normalMap = track(new THREE.CanvasTexture(normCanvas));
+  normalMap.anisotropy = 4;
+
+  const roughnessMap = track(new THREE.CanvasTexture(roughCanvas));
+  roughnessMap.anisotropy = 4;
+
+  const anisotropyMap = track(new THREE.CanvasTexture(anisoCanvas));
+  anisotropyMap.anisotropy = 4;
+
+  return { normalMap, roughnessMap, anisotropyMap };
+}
+
+function createCeramicBlastBumpTexture(size = 512) {
+  const rand = mulberry32(9137);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.floor(104 + rand() * 54 + (rand() > 0.93 ? 38 : 0));
+    img.data[i] = v;
+    img.data[i + 1] = v;
+    img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = track(new THREE.CanvasTexture(canvas));
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 3);
+  return tex;
+}
+
+const spunTextures = createSpunTopTextures(1024);
+const beadBlastTex = createCeramicBlastBumpTexture(512);
+
+// ── Panel Alignment & Grounding Shadow Assembly ───────────────────────────────
+const DIAL_Y = visibleHeight * (0.5 - 0.474);
+
+const receiver = new THREE.Mesh(
+  track(new THREE.PlaneGeometry(14, 14)),
+  track(new THREE.ShadowMaterial({ color: 0x161b22, opacity: 0.34 })),
+);
+receiver.position.set(0, 0, -0.145);
+receiver.receiveShadow = true;
+scene.add(receiver);
+
+// Soft ambient occlusion & contact shadow on light panel surface
+const contactCanvas = document.createElement('canvas');
+contactCanvas.width = 512;
+contactCanvas.height = 512;
+const cx = contactCanvas.getContext('2d');
+const aoGrad = cx.createRadialGradient(256, 256, 130, 256, 256, 252);
+aoGrad.addColorStop(0.0, 'rgba(20, 24, 30, 0.56)');
+aoGrad.addColorStop(0.32, 'rgba(22, 27, 34, 0.30)');
+aoGrad.addColorStop(0.58, 'rgba(25, 30, 38, 0.12)');
+aoGrad.addColorStop(0.82, 'rgba(25, 30, 38, 0.03)');
+aoGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+cx.fillStyle = aoGrad;
+cx.fillRect(0, 0, 512, 512);
+const contactTex = track(new THREE.CanvasTexture(contactCanvas));
+const contactShadow = new THREE.Mesh(
+  track(new THREE.PlaneGeometry(3.05, 3.05)),
+  track(new THREE.MeshBasicMaterial({
+    map: contactTex,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  })),
+);
+contactShadow.position.set(0.035, DIAL_Y - 0.03, -0.138);
+scene.add(contactShadow);
+
+const dial = new THREE.Group();
+dial.position.set(0, DIAL_Y, 0);
+scene.add(dial);
+
+// Machined panel recess well / shadow gap around knob base (non-rotating)
+const wellRing = new THREE.Mesh(
+  track(new THREE.RingGeometry(1.045, 1.095, 160)),
+  track(new THREE.MeshStandardMaterial({
+    color: 0x777e88,
+    roughness: 0.62,
+    metalness: 0.18,
+  })),
+);
+wellRing.position.z = -0.132;
+dial.add(wellRing);
+
+const wellRim = new THREE.Mesh(
+  track(new THREE.TorusGeometry(1.095, 0.0085, 10, 160)),
+  track(new THREE.MeshStandardMaterial({
+    color: 0xcfd5dc,
+    roughness: 0.40,
+    metalness: 0.35,
+  })),
+);
+wellRim.position.z = -0.132;
+dial.add(wellRim);
+
+// ── Rotating Knob Assembly ────────────────────────────────────────────────────
+const rotating = new THREE.Group();
+dial.add(rotating);
+
+// 1) Tapered 80-tooth Knurled Satin-White Grip Body
+function createKnurledGripGeometry() {
+  const numTeeth = 80;
+  const segTheta = numTeeth * 8;
+
+  const profile = [
+    [1.042, -0.140, 0.000],
+    [1.050, -0.122, 0.000],
+    [1.038, -0.104, 0.000],
+    [1.022, -0.095, 0.002],
+    [1.018, -0.075, 0.015],
+    [1.006, -0.020, 0.0165],
+    [0.992,  0.045, 0.0165],
+    [0.976,  0.110, 0.0165],
+    [0.960,  0.172, 0.015],
+    [0.950,  0.192, 0.005],
+    [0.942,  0.200, 0.000],
+  ];
+
+  const rows = profile.length;
+  const cols = segTheta + 1;
+  const positions = new Float32Array(rows * cols * 3);
+  const uvs = new Float32Array(rows * cols * 2);
+  const indices = [];
+
+  for (let r = 0; r < rows; r++) {
+    const [baseR, z, amp] = profile[r];
+    const v = r / (rows - 1);
+    for (let c = 0; c < cols; c++) {
+      const u = c / segTheta;
+      const theta = u * Math.PI * 2;
+      const knurlWave = amp > 0 ? Math.tanh(1.85 * Math.sin(theta * numTeeth)) : 0;
+      const radius = baseR + amp * knurlWave;
+
+      const idx = r * cols + c;
+      positions[idx * 3] = Math.cos(theta) * radius;
+      positions[idx * 3 + 1] = Math.sin(theta) * radius;
+      positions[idx * 3 + 2] = z;
+
+      uvs[idx * 2] = u * 4;
+      uvs[idx * 2 + 1] = v;
+    }
+  }
+
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < segTheta; c++) {
+      const a = r * cols + c;
+      const b = a + 1;
+      const d = (r + 1) * cols + c;
+      const e = d + 1;
+      indices.push(a, b, d);
+      indices.push(b, e, d);
+    }
+  }
+
+  const geo = track(new THREE.BufferGeometry());
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const norm = geo.attributes.normal;
+  for (let r = 0; r < rows; r++) {
+    const i0 = r * cols;
+    const i1 = r * cols + segTheta;
+    const nx = norm.getX(i0) + norm.getX(i1);
+    const ny = norm.getY(i0) + norm.getY(i1);
+    const nz = norm.getZ(i0) + norm.getZ(i1);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    norm.setXYZ(i0, nx / len, ny / len, nz / len);
+    norm.setXYZ(i1, nx / len, ny / len, nz / len);
+  }
+  norm.needsUpdate = true;
+  return geo;
+}
+
+const gripMat = track(new THREE.MeshPhysicalMaterial({
+  color: 0xd7dce1,
+  metalness: 0.12,
+  roughness: 0.50,
+  bumpMap: beadBlastTex,
+  bumpScale: 0.0022,
+  clearcoat: 0.14,
+  clearcoatRoughness: 0.48,
+}));
+
+const gripMesh = new THREE.Mesh(createKnurledGripGeometry(), gripMat);
+gripMesh.castShadow = true;
+gripMesh.receiveShadow = true;
+rotating.add(gripMesh);
+
+// 2) Chamfered Top Cap with Subtle Recessed Spun Dish
+const TOP_PROFILE = [
+  [0.946, 0.194],
+  [0.934, 0.203],
+  [0.892, 0.233],
+  [0.846, 0.264],
+  [0.826, 0.271],
+  [0.802, 0.267],
+  [0.720, 0.258],
+  [0.560, 0.250],
+  [0.340, 0.245],
+  [0.140, 0.242],
+  [0.000, 0.241],
+];
+
+function topHeightAtRadius(r) {
+  if (r >= TOP_PROFILE[0][0]) return TOP_PROFILE[0][1];
+  for (let i = 0; i < TOP_PROFILE.length - 1; i++) {
+    const [r0, z0] = TOP_PROFILE[i];
+    const [r1, z1] = TOP_PROFILE[i + 1];
+    if (r <= r0 && r >= r1) {
+      const t = (r0 - r) / (r0 - r1);
+      return THREE.MathUtils.lerp(z0, z1, t);
+    }
+  }
+  return TOP_PROFILE[TOP_PROFILE.length - 1][1];
+}
+
+function createSpunTopCapGeometry() {
+  const segTheta = 192;
+  const rows = TOP_PROFILE.length;
+  const cols = segTheta + 1;
+  const positions = new Float32Array(rows * cols * 3);
+  const uvs = new Float32Array(rows * cols * 2);
+  const indices = [];
+
+  for (let row = 0; row < rows; row++) {
+    const [radius, z] = TOP_PROFILE[row];
+    for (let col = 0; col < cols; col++) {
+      const theta = (col / segTheta) * Math.PI * 2;
+      const x = Math.cos(theta) * radius;
+      const y = Math.sin(theta) * radius;
+      const idx = row * cols + col;
+      positions[idx * 3] = x;
+      positions[idx * 3 + 1] = y;
+      positions[idx * 3 + 2] = z;
+
+      uvs[idx * 2] = 0.5 + x * 0.5;
+      uvs[idx * 2 + 1] = 0.5 + y * 0.5;
+    }
+  }
+
+  for (let row = 0; row < rows - 1; row++) {
+    for (let col = 0; col < segTheta; col++) {
+      const a = row * cols + col;
+      const b = a + 1;
+      const d = (row + 1) * cols + col;
+      const e = d + 1;
+      indices.push(a, b, d);
+      indices.push(b, e, d);
+    }
+  }
+
+  const geo = track(new THREE.BufferGeometry());
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const norm = geo.attributes.normal;
+  for (let row = 0; row < rows; row++) {
+    if (row === rows - 1) {
+      for (let col = 0; col < cols; col++) {
+        norm.setXYZ(row * cols + col, 0, 0, 1);
+      }
+      continue;
+    }
+    const i0 = row * cols;
+    const i1 = row * cols + segTheta;
+    const nx = norm.getX(i0) + norm.getX(i1);
+    const ny = norm.getY(i0) + norm.getY(i1);
+    const nz = norm.getZ(i0) + norm.getZ(i1);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    norm.setXYZ(i0, nx / len, ny / len, nz / len);
+    norm.setXYZ(i1, nx / len, ny / len, nz / len);
+  }
+  norm.needsUpdate = true;
+  geo.computeTangents();
+  return geo;
+}
+
+const topMat = track(new THREE.MeshPhysicalMaterial({
+  color: 0xdce0e5,
+  metalness: 0.18,
+  roughness: 1.0,
+  roughnessMap: spunTextures.roughnessMap,
+  normalMap: spunTextures.normalMap,
+  normalScale: new THREE.Vector2(0.45, 0.45),
+  anisotropy: 0.55,
+  anisotropyMap: spunTextures.anisotropyMap,
+  clearcoat: 0.18,
+  clearcoatRoughness: 0.34,
+}));
+
+const topMesh = new THREE.Mesh(createSpunTopCapGeometry(), topMat);
+topMesh.castShadow = true;
+topMesh.receiveShadow = true;
+rotating.add(topMesh);
+
+// 3) Milled Indicator Pocket & Deep Charcoal Enamel Inlay
+function createCapsuleBarGeometry({
+  yStart,
+  yEnd,
+  halfWidth,
+  zOffset,
+  domeHeight,
+  ySamples = 28,
+  xSamples = 9,
+}) {
+  const positions = [];
+  const indices = [];
+
+  for (let iy = 0; iy <= ySamples; iy++) {
+    const t = iy / ySamples;
+    const y = THREE.MathUtils.lerp(yStart, yEnd, t);
+
+    const distFromStart = y - yStart;
+    const distFromEnd = yEnd - y;
+    const endDist = Math.min(distFromStart, distFromEnd);
+    const endScale = endDist < halfWidth
+      ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - endDist / halfWidth, 2)))
+      : 1;
+    const rowHalfW = Math.max(0.001, halfWidth * endScale);
+
+    for (let ix = 0; ix <= xSamples; ix++) {
+      const u = (ix / xSamples) * 2 - 1;
+      const x = u * rowHalfW;
+      const r = Math.hypot(x, y);
+      const surfaceZ = topHeightAtRadius(r);
+      const crossDome = Math.sqrt(Math.max(0, 1 - u * u)) * endScale * domeHeight;
+      positions.push(x, y, surfaceZ + zOffset + crossDome);
+    }
+  }
+
+  const cols = xSamples + 1;
+  for (let iy = 0; iy < ySamples; iy++) {
+    for (let ix = 0; ix < xSamples; ix++) {
+      const a = iy * cols + ix;
+      const b = a + 1;
+      const d = (iy + 1) * cols + ix;
+      const e = d + 1;
+      indices.push(a, b, d);
+      indices.push(b, e, d);
+    }
+  }
+
+  const geo = track(new THREE.BufferGeometry());
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Subtle milled recess rim around the dark inlay
+const indicatorPocket = new THREE.Mesh(
+  createCapsuleBarGeometry({
+    yStart: 0.506,
+    yEnd: 0.915,
+    halfWidth: 0.029,
+    zOffset: 0.0010,
+    domeHeight: 0.001,
+    ySamples: 32,
+    xSamples: 8,
+  }),
+  track(new THREE.MeshStandardMaterial({
+    color: 0x9aa1ab,
+    roughness: 0.62,
+    metalness: 0.15,
+  })),
+);
+rotating.add(indicatorPocket);
+
+// Deep charcoal satin enamel inlay
+const indicatorInlay = new THREE.Mesh(
+  createCapsuleBarGeometry({
+    yStart: 0.514,
+    yEnd: 0.908,
+    halfWidth: 0.021,
+    zOffset: 0.0020,
+    domeHeight: 0.0062,
+    ySamples: 32,
+    xSamples: 10,
+  }),
+  track(new THREE.MeshPhysicalMaterial({
+    color: 0x1e2227,
+    roughness: 0.34,
+    metalness: 0.04,
+    clearcoat: 0.36,
+    clearcoatRoughness: 0.28,
+  })),
+);
+rotating.add(indicatorInlay);
+
+// ── State Sync & On-Demand Render Loop ────────────────────────────────────────
+let currentValue = INITIAL_VALUE;
+function updateLevel(v) {
+  currentValue = Math.min(100, Math.max(0, Number(v) || 0));
+  const deg = START + (END - START) * currentValue / 100;
+  rotating.rotation.z = -radians(deg);
+}
+updateLevel(currentValue);
+
+function renderFrame() {
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('drivechange', e => {
+  updateLevel(e.detail.value);
+  renderFrame();
+});
+
+function resize() {
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+  if (width === 0 || height === 0) return;
+  renderer.setSize(width, height, false);
+  const halfH = visibleHeight / 2;
+  const halfW = visibleHeight * (width / height) / 2;
+  camera.left = -halfW;
+  camera.right = halfW;
+  camera.top = halfH;
+  camera.bottom = -halfH;
+  camera.updateProjectionMatrix();
+  renderFrame();
+}
+
+const observer = new ResizeObserver(resize);
+observer.observe(stage);
+resize();
+stage.classList.add('webgl-ready');
+
+window.addEventListener('pagehide', () => {
+  observer.disconnect();
+  disposables.forEach(item => item.dispose?.());
+  renderer.dispose();
+}, { once: true });
+    </script>
+  </body>
+</html>

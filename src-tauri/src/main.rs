@@ -182,19 +182,16 @@ async fn panel(app: tauri::AppHandle, name: String, floating: bool) -> Result<()
         return Ok(());
     }
     let handle = app.clone();
-    let builder = WebviewWindowBuilder::new(
+    let window = WebviewWindowBuilder::new(
         &app,
         &name,
         WebviewUrl::App(format!("index.html?panel={name}").into()),
     )
     .title(name.to_uppercase())
     .inner_size(width, height)
-    .min_inner_size(320.0, 360.0);
-    let builder = match app.get_webview_window("main") {
-        Some(main) => builder.parent(&main).map_err(|error| error.to_string())?,
-        None => builder,
-    };
-    let window = builder.build().map_err(|error| error.to_string())?;
+    .min_inner_size(320.0, 360.0)
+    .build()
+    .map_err(|error| error.to_string())?;
     let label = name.clone();
     window.on_window_event(move |event| {
         if matches!(event, tauri::WindowEvent::Destroyed) {

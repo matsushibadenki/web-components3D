@@ -172,3 +172,81 @@ h2 { margin: 0; font: 650 14px var(--mono); letter-spacing: .12em; }
   width: min(100%, 68px);
   height: 34px;
 }
+
+.rack[data-variant="spun"] .module {
+  background: linear-gradient(140deg, var(--panel-top), var(--panel-bottom));
+  box-shadow: inset 0 1px var(--light);
+}
+.rack[data-variant="spun"] .module::before,
+.rack[data-variant="spun"] .module::after { content: none; }
+[data-variant="spun"] .progress-actions button {
+  background: var(--spun-brush), var(--cap);
+  color: var(--spun-index);
+}
+
+/* Light from the upper left spreads across the coating and catches the bevel. */
+:root {
+  --enamel-grain: url("satin-grain.png");
+  --background-lift: linear-gradient(rgb(255 255 255 / 5%), rgb(255 255 255 / 5%));
+  --finish-falloff: radial-gradient(ellipse at 0% 0%, transparent 0%, #0004 30%, var(--finish-black) 78%);
+  --desk-reflection: #ffffff0c;
+  --frame-reflection: linear-gradient(147deg, #d9e6ee1c, transparent 28%, transparent 90%, #ffffff05);
+  --panel-reflection: radial-gradient(ellipse at 4% 0%, #e4ebf214, transparent 48%);
+  --panel-bevel: inset 1px 1px 0 #e0e9f546, inset -1px -1px 0 #07090bb0,
+    inset 0 0 0 2px #ffffff06, 0 1px 2px #0006;
+}
+:root[data-theme="white"] {
+  --background-lift: none;
+  --finish-falloff: none;
+  --desk-reflection: var(--finish-white);
+  --frame-reflection: linear-gradient(147deg, #ffffff6b, transparent 29%, #42505d1c 68%, #ffffff38);
+  --panel-reflection: radial-gradient(ellipse at 5% 0%, #fff9, transparent 58%);
+  --panel-bevel: inset 1px 1px 0 #fffffff0, inset -1px -1px 0 #69717a68,
+    inset 0 0 0 2px #ffffff45, inset 0 -3px 4px #39475809, 0 1px 2px #30384227;
+}
+body {
+  background: var(--background-lift), var(--finish-falloff) fixed, var(--enamel-grain) 0 0 / 48px 48px repeat,
+    radial-gradient(ellipse at 16% 0%, var(--desk-reflection), transparent 74%) fixed, var(--desk);
+}
+.tools :is(button, select) { background-image: var(--cap); }
+#racks .rack { background-image: var(--background-lift), var(--frame-reflection); }
+.rack .module[data-panel] {
+  background:
+    var(--background-lift),
+    var(--finish-falloff),
+    var(--enamel-grain) 0 0 / 48px 48px repeat,
+    var(--panel-brush, linear-gradient(transparent, transparent)) 0 0 / auto var(--brush-pitch, 100%) repeat,
+    var(--panel-reflection),
+    linear-gradient(135deg, var(--panel-top), var(--panel-bottom));
+  box-shadow: var(--panel-bevel);
+}
+:is([data-variant="studio"], [data-variant="spun"]) {
+  --brush-pitch: 4px;
+  --panel-brush: linear-gradient(0deg, #0000000a, transparent 1px 2px, #d6e3ec0b 3px, transparent);
+}
+:root:not([data-theme="white"]) [data-variant="analog"] .module {
+  --module-heading: var(--analog-blue);
+  color: var(--text);
+}
+:root:not([data-theme="white"]) [data-variant="analog"] .module:nth-child(even) {
+  --module-heading: var(--analog-yellow);
+}
+:root:not([data-theme="white"]) [data-variant="motion"] {
+  --panel-reflection: linear-gradient(126deg, #fff3dc18, transparent 26%, #0002 52%, transparent 83%);
+  --panel-bevel: inset 1px 1px 0 var(--rim), inset 2px 2px 0 #fff4d711, inset -1px -1px 1px #171511;
+}
+:root[data-theme="white"] :is([data-variant="studio"], [data-variant="spun"]) {
+  --brush-pitch: 100%;
+  --panel-brush: repeating-linear-gradient(0deg, #52616d0c 0 .5px, transparent .5px 2px, #ffffff52 2px 2.5px, transparent 2.5px 4px);
+}
+:root[data-theme="white"] [data-variant="analog"] .module {
+  --panel-top: #d4edee;
+  --panel-bottom: var(--analog-blue);
+}
+:root[data-theme="white"] [data-variant="analog"] .module:nth-child(even) {
+  --panel-top: #f7f0c8;
+  --panel-bottom: var(--analog-yellow);
+}
+:root[data-theme="white"] [data-variant="motion"] .module {
+  border-color: var(--rim);
+}

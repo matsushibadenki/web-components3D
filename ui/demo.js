@@ -7,11 +7,16 @@ const panel = params.get('panel');
 const floating = panelIds.includes(panel);
 const bands = ['low', 'mid', 'high', 'air', 'cut'];
 const initialControls = { drive: 36, adv: true, eq: [43, 65, 43, 29, 50] };
-const defaults = { ...initialControls, studio: structuredClone(initialControls), simple: structuredClone(initialControls), synth: structuredClone(initialControls), analog: structuredClone(initialControls), motion: structuredClone(initialControls), theme: 'black', language: 'en', revision: 0 };
+const variants = ['simple', 'spun', 'synth', 'studio', 'analog', 'motion'];
+const defaults = {
+  ...initialControls,
+  ...Object.fromEntries(variants.map(variant => [variant, structuredClone(initialControls)])),
+  theme: 'black', language: 'en', revision: 0,
+};
 const messages = {
-  en: { simple: 'Simple', theme: 'Switch finish', language: 'Language', drive: 'Drive', adv: 'Advanced', eq: 'Equalizer', low: 'Low', mid: 'Mid', high: 'High', air: 'Air', cut: 'Low cut', drag: 'Drag up or down. Hold Shift for fine adjustment.', error: 'Could not update the rack.' },
-  ja: { simple: 'シンプル', theme: '仕上げを切り替え', language: '言語', drive: 'ドライブ', adv: '詳細モード', eq: 'イコライザー', low: '低域', mid: '中域', high: '高域', air: '超高域', cut: 'ローカット', drag: '上下にドラッグ。Shiftキーを押すと微調整できます。', error: 'ラックを更新できませんでした。' },
-  'zh-CN': { simple: '简约', theme: '切换表面风格', language: '语言', drive: '驱动', adv: '高级模式', eq: '均衡器', low: '低频', mid: '中频', high: '高频', air: '超高频', cut: '低切', drag: '上下拖动。按住 Shift 可微调。', error: '无法更新机架。' },
+  en: { simple: 'Simple', spun: 'Spun Metal', theme: 'Switch finish', language: 'Language', drive: 'Drive', adv: 'Advanced', eq: 'Equalizer', low: 'Low', mid: 'Mid', high: 'High', air: 'Air', cut: 'Low cut', drag: 'Drag up or down. Hold Shift for fine adjustment.', error: 'Could not update the rack.' },
+  ja: { simple: 'シンプル', spun: 'スピンメタル', theme: '仕上げを切り替え', language: '言語', drive: 'ドライブ', adv: '詳細モード', eq: 'イコライザー', low: '低域', mid: '中域', high: '高域', air: '超高域', cut: 'ローカット', drag: '上下にドラッグ。Shiftキーを押すと微調整できます。', error: 'ラックを更新できませんでした。' },
+  'zh-CN': { simple: '简约', spun: '旋纹金属', theme: '切换表面风格', language: '语言', drive: '驱动', adv: '高级模式', eq: '均衡器', low: '低频', mid: '中频', high: '高频', air: '超高频', cut: '低切', drag: '上下拖动。按住 Shift 可微调。', error: '无法更新机架。' },
 };
 
 const rack = document.querySelector('#rack');
@@ -109,7 +114,7 @@ function populateRack(target, ids) {
 
 const fullLayout = [...panelIds, 'progressbar'];
 populateRack(rack, floating ? [panel] : fullLayout);
-for (const variant of ['simple', 'synth', 'studio', 'analog', 'motion']) {
+for (const variant of variants) {
   document.querySelector(`#${variant}`).hidden = floating;
   if (!floating) populateRack(document.querySelector(`#${variant}-rack`), fullLayout);
 }
@@ -191,6 +196,7 @@ function render(documentState) {
   theme.setAttribute('aria-pressed', String(current.theme === 'white'));
   document.querySelector('#alloy-title').textContent = 'Alloy';
   document.querySelector('#simple-title').textContent = strings.simple;
+  document.querySelector('#spun-title').textContent = strings.spun;
   for (const button of pushButtons) button.label = componentNames[`${button.dataset.shape}-button`][localeIndex];
   for (const [id, title] of panelTitles) {
     if (id === 'progressbar') title.textContent = componentNames.progressbar[localeIndex];

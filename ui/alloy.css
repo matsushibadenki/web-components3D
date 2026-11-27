@@ -102,6 +102,7 @@ alloy-knob .ticks, alloy-knob .ticks i, alloy-knob .dial, alloy-knob .dial::befo
 alloy-knob .ticks { inset: 1%; border-radius: 50%; }
 alloy-knob .ticks i { inset: 0; transform: rotate(var(--angle)); }
 alloy-knob .ticks i::before {
+  border-radius: .5px;
   content: "";
   display: block;
   width: 1px;
@@ -137,7 +138,7 @@ alloy-knob .dial::after {
   content: "";
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(var(--accent), var(--accent)) center 14% / 3% 18% no-repeat;
+  background: linear-gradient(90deg, transparent, var(--accent) 22% 78%, transparent) center 14% / 3% 18% no-repeat;
   transform: rotate(calc(-135deg + var(--level, .5) * 270deg));
 }
 alloy-switch .rocker {
@@ -451,7 +452,7 @@ alloy-knob .face:hover .dial::before {
   --analog-yellow: #ede6a7;
 }
 [data-variant="analog"] alloy-knob .dial {
-  background: repeating-conic-gradient(var(--analog-black) 0 4deg, #343c40 4deg 6deg);
+  background: repeating-conic-gradient(var(--analog-black) 0 3.6deg, #343c40 4.3deg 5.3deg, var(--analog-black) 6deg);
 }
 :is([data-variant="analog"], [data-variant="studio"]) alloy-knob .dial::before {
   inset: 10%;
@@ -602,7 +603,7 @@ alloy-progress output {
   --cap: var(--pearl-sheen), linear-gradient(145deg, #fff, #d8e2eb 45%, #a1afbc);
 }
 [data-variant="studio"] alloy-knob .dial {
-  background: repeating-conic-gradient(from 0deg, var(--well) 0 1.5deg, var(--rim) 1.5deg 3deg);
+  background: repeating-conic-gradient(from 0deg, var(--well) 0 1deg, var(--rim) 1.7deg 2.3deg, var(--well) 3deg);
 }
 [data-variant="studio"] alloy-knob .dial::before {
   background:
@@ -747,3 +748,48 @@ alloy-fader .control-value { max-width: 100%; }
     linear-gradient(#080a0c, var(--well)) center / 100% 8px no-repeat,
     linear-gradient(#070809, #ffffff30) center / 100% 10px no-repeat;
 }
+
+alloy-level-meter {
+  display: inline-grid;
+  grid-template-columns: 12px minmax(34px, auto) 12px;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--meter-radius, 5px);
+  background: var(--meter-housing, var(--well));
+  box-shadow: inset 1px 1px var(--light), inset -1px -1px var(--shade);
+  color: var(--meter-ink, var(--text));
+  font: 10px var(--mono);
+  text-align: center;
+}
+.meter-channel, .meter-scale {
+  display: grid;
+  grid-template-rows: repeat(15, 8px) auto;
+  gap: 3px;
+  align-items: center;
+}
+.meter-cell {
+  height: 5px;
+  border-radius: var(--meter-cell-radius, 1px);
+  background: currentColor;
+  opacity: .16;
+}
+.meter-cell.lit {
+  --led: var(--meter-signal, #75dca2);
+  opacity: 1;
+  background: linear-gradient(#fff4, transparent), var(--led);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--led) 45%, transparent);
+}
+.meter-cell.lit[data-zone="warning"] { --led: var(--meter-warning, #ffce69); }
+.meter-cell.lit[data-zone="peak"] { --led: #ff7167; }
+
+:root[data-theme="white"] alloy-level-meter {
+  --meter-housing: #22272b;
+  --meter-ink: #edf1f3;
+}
+[data-variant="simple"] { --meter-cell-radius: 3px; }
+[data-variant="spun"] { --meter-signal: #79dcd0; --meter-cell-radius: 3px; }
+[data-variant="synth"] { --meter-signal: #b5cb75; --meter-warning: #ffaa46; --meter-radius: 2px; }
+[data-variant="studio"] { --meter-signal: #80c7ee; }
+[data-variant="analog"] { --meter-signal: #82dfcb; --meter-warning: #eee36e; --meter-radius: 2px; }
+[data-variant="motion"] { --meter-signal: #dbc59a; --meter-warning: #ffaf65; --meter-radius: 8px; }

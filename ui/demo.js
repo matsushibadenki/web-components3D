@@ -42,6 +42,7 @@ const componentNames = {
   'volume-nano': ['Nano volume', '小型ボリューム', '微型音量旋钮'],
   'square-button': ['Square button', '角型ボタン', '方形按钮'],
   'round-button': ['Round button', '丸型ボタン', '圆形按钮'],
+  meter: ['Level meter', 'レベルメーター', '电平表'],
   progressbar: ['Progress bar', 'プログレスバー', '进度条'],
 };
 
@@ -67,7 +68,13 @@ function populateRack(target, ids) {
     const body = document.createElement('div');
     body.className = 'module-body';
     section.append(body);
-    if (id === 'progressbar') {
+    if (id === 'meter') {
+      const meter = document.createElement('alloy-level-meter');
+      meter.setLevels(-4, -12);
+      meter.setAttribute('role', 'group');
+      meter.setAttribute('aria-labelledby', title.id);
+      body.append(meter);
+    } else if (id === 'progressbar') {
       const progress = document.createElement('alloy-progress');
       const demo = document.createElement('button');
       const reset = document.createElement('button');
@@ -112,7 +119,7 @@ function populateRack(target, ids) {
   }
 }
 
-const fullLayout = [...panelIds, 'progressbar'];
+const fullLayout = [...panelIds, 'progressbar', 'meter'];
 populateRack(rack, floating ? [panel] : fullLayout);
 for (const variant of variants) {
   document.querySelector(`#${variant}`).hidden = floating;
@@ -199,7 +206,7 @@ function render(documentState) {
   document.querySelector('#spun-title').textContent = strings.spun;
   for (const button of pushButtons) button.label = componentNames[`${button.dataset.shape}-button`][localeIndex];
   for (const [id, title] of panelTitles) {
-    if (id === 'progressbar') title.textContent = componentNames.progressbar[localeIndex];
+    if (id === 'progressbar' || id === 'meter') title.textContent = componentNames[id][localeIndex];
     else title.title = strings[id];
   }
   for (const [stateKey, { control, key, variant }] of controls) {

@@ -285,3 +285,57 @@ customElements.define('alloy-push-button', AlloyPushButton);
 customElements.define('alloy-knob', AlloyKnob);
 customElements.define('alloy-fader', AlloyFader);
 customElements.define('alloy-switch', AlloySwitch);
+
+const meterSteps = [0, -1, -2, -3, -4, -6, -9, -12, -15, -18, -24, -30, -36, -48, -60];
+
+class AlloyLevelMeter extends HTMLElement {
+  connectedCallback() {
+    if (this.channels) return;
+    const scale = document.createElement('div');
+    scale.className = 'meter-scale';
+    scale.setAttribute('aria-hidden', 'true');
+    for (const step of meterSteps) {
+      const tick = document.createElement('span');
+      tick.textContent = step;
+      scale.append(tick);
+    }
+    scale.append('dBFS');
+
+    this.channels = ['L', 'R'].map(label => {
+      const column = document.createElement('div');
+      column.className = 'meter-channel';
+      column.setAttribute('role', 'meter');
+      column.setAttribute('aria-label', label);
+      column.setAttribute('aria-valuemin', '-60');
+      column.setAttribute('aria-valuemax', '0');
+      const cells = meterSteps.map(step => {
+        const cell = document.createElement('span');
+        cell.className = 'meter-cell';
+        cell.dataset.zone = step >= -1 ? 'peak' : step >= -6 ? 'warning' : 'signal';
+        column.append(cell);
+        return cell;
+      });
+      column.append(label);
+      return { column, cells };
+    });
+    this.append(this.channels[0].column, scale, this.channels[1].column);
+    this.setLevels(Number(this.getAttribute('left') ?? -Infinity), Number(this.getAttribute('right') ?? -Infinity));
+  }
+
+  setLevels(left, right) {
+    if (!this.channels) {
+      this.setAttribute('left', left);
+      this.setAttribute('right', right);
+      return;
+    }
+    this.channels.forEach(({ column, cells }, index) => {
+      const input = index === 0 ? left : right;
+      const level = Number.isFinite(input) ? Math.min(0, input) : -Infinity;
+      column.setAttribute('aria-valuenow', String(Math.max(-60, level)));
+      column.setAttribute('aria-valuetext', level < -60 ? '< −60 dBFS' : `${level} dBFS`);
+      cells.forEach((cell, row) => cell.classList.toggle('lit', level >= meterSteps[row]));
+    });
+  }
+}
+
+customElements.define('alloy-level-meter', AlloyLevelMeter);

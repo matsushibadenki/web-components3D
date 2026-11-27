@@ -64,3 +64,7 @@ Rust の `Document` が正本です。WebView は `snapshot` で初期状態を�
 `<alloy-push-button label="Push"></alloy-push-button>` を配置し、要素の `click` イベントに処理を登録します。マウスやタッチのほか、フォーカス中の Space または Enter で押せます。
 
 正円のボタンは `<alloy-push-button data-shape="round" label="Round push button"></alloy-push-button>` で表示できます。ラベルはツールチップと読み上げに使います。
+
+## レベルメーター
+
+`<alloy-level-meter left="-4" right="-12"></alloy-level-meter>` でステレオのレベルを dBFS で表示します。音声エンジンから受け取った値は `meter.setLevels(left, right)` で反映できます。無音は `-Infinity` で指定します。デモにはサンプル値を表示しています。

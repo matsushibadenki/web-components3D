@@ -250,3 +250,10 @@ body {
 :root[data-theme="white"] [data-variant="motion"] .module {
   border-color: var(--rim);
 }
+
+.module[data-panel="meter"] { grid-column: 1 / -1; }
+.module[data-panel="meter"] .module-body {
+  display: grid;
+  justify-items: center;
+  padding-block: 6px;
+}

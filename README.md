@@ -4,6 +4,26 @@
 
 `sample/` の DRIVE、ADV、EQ をもとにした Tauri 2 + Rust 用の操作部品です。黒と白の金属仕上げ、英語・日本語・简体中文のデモを収録しています。
 
+## 発光デザイン
+
+macOS版のダークテーマで、全8デザインのノブリング、スイッチ、プッシュボタンの発光を確認しました。
+
+| Alloy | Simple |
+| --- | --- |
+| ![Alloyの発光](docs/images/glow-alloy.png) | ![Simpleの発光](docs/images/glow-simple.png) |
+
+| Spun Metal | Synth |
+| --- | --- |
+| ![Spun Metalの発光](docs/images/glow-spun-metal.png) | ![Synthの発光](docs/images/glow-synth.png) |
+
+| Studio | Analog |
+| --- | --- |
+| ![Studioの発光](docs/images/glow-studio.png) | ![Analogの発光](docs/images/glow-analog.png) |
+
+| Motion | Lumen |
+| --- | --- |
+| ![Motionの発光](docs/images/glow-motion.png) | ![Lumenの発光](docs/images/glow-lumen.png) |
+
 ## 起動
 
 Rust と対象 OS の Tauri 2 ビルド環境が必要です。リポジトリのルートで実行します。

@@ -20,7 +20,7 @@ cargo run --locked --manifest-path src-tauri/Cargo.toml
 
 ## 組み込み
 
-`ui/alloy.css` と `ui/controls.js` を既存の WebView に配置します。CSS のカスタムプロパティで色や仕上げを変更できます。初期値とラベルは属性で指定し、接続後は `value` と `label` プロパティで更新します。
+`ui/alloy.css`、`ui/controls.js`、`ui/vendor/` を相対パスを保って既存の WebView に配置します。操作時のアニメーションには同梱の Anime.js 5.0.0 を使います。CSS のカスタムプロパティで色や仕上げを変更できます。初期値とラベルは属性で指定し、接続後は `value` と `label` プロパティで更新します。
 
 ```html
 <link rel="stylesheet" href="alloy.css">

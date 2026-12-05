@@ -1,3 +1,7 @@
+import { animate } from './vendor/anime-5.0.0.esm.min.js';
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
 let nextControlId = 0;
 
 class AlloyControl extends HTMLElement {
@@ -80,21 +84,21 @@ class AlloyProgress extends AlloyControl {
   connectedCallback() {
     if (this.input) return;
     super.connectedCallback();
-    this.input.addEventListener('input', () => cancelAnimationFrame(this.animation));
-    this.input.addEventListener('pointerdown', () => cancelAnimationFrame(this.animation));
+    this.input.addEventListener('input', () => this.animation?.cancel());
+    this.input.addEventListener('pointerdown', () => this.animation?.cancel());
     this.input.addEventListener('keydown', event => {
-      if (event.key === 'Home' || event.key === 'End') cancelAnimationFrame(this.animation);
+      if (event.key === 'Home' || event.key === 'End') this.animation?.cancel();
       const increments = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10 };
       if (!Object.hasOwn(increments, event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
       event.preventDefault();
-      cancelAnimationFrame(this.animation);
+      this.animation?.cancel();
       this.value += increments[event.key] * (event.shiftKey ? 5 : 1);
       this.input.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
 
   disconnectedCallback() {
-    cancelAnimationFrame(this.animation);
+    this.animation?.cancel();
   }
 
   paint() {
@@ -103,19 +107,19 @@ class AlloyProgress extends AlloyControl {
   }
 
   animateTo(target, duration) {
-    cancelAnimationFrame(this.animation);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    this.animation?.cancel();
+    if (reducedMotion.matches) {
       this.value = target;
       return;
     }
-    const initial = this.value;
-    const start = performance.now();
-    const frame = now => {
-      const time = Math.min(1, (now - start) / duration);
-      this.value = Math.round(initial + (target - initial) * (1 - (1 - time) ** 3));
-      if (time < 1) this.animation = requestAnimationFrame(frame);
-    };
-    this.animation = requestAnimationFrame(frame);
+    const state = { level: this.value };
+    this.animation = animate(state, {
+      level: target,
+      duration,
+      ease: 'outCubic',
+      onUpdate: () => { this.value = Math.round(state.level); },
+      onComplete: () => { this.value = target; },
+    });
   }
 }
 
@@ -236,7 +240,22 @@ class AlloySwitch extends HTMLElement {
   }
 
   set value(value) {
+    const previous = this.button.getAttribute('aria-checked');
+    if (previous !== null && !this.button.style.getPropertyValue('--switch-position')) {
+      this.button.style.setProperty('--switch-position', previous === 'true' ? 1 : 0);
+    }
     this.button.setAttribute('aria-checked', String(value));
+    if (previous === null || previous === String(value)) return;
+    this.motion?.cancel();
+    if (reducedMotion.matches) {
+      this.button.style.removeProperty('--switch-position');
+      return;
+    }
+    this.motion = animate(this.button, {
+      '--switch-position': value ? 1 : 0,
+      duration: 150,
+      ease: 'outCubic',
+    });
   }
 
   get value() {

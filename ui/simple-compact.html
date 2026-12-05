@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple compact controls</title>
+<link rel="stylesheet" href="simple-controls.css">
+<style>
+  body { margin: 0; background: #191b1e; color: #eff0ee; font: 14px system-ui, sans-serif; }
+  main { margin: 32px auto; padding: 20px; max-width: 320px; background: #222529; }
+  h1 { margin: 0 0 16px; font-size: 17px; }
+  button { min-width: 34px; min-height: 30px; margin-inline-end: 4px; }
+  label { display: grid; gap: 4px; margin-block: 16px; }
+  .simple-fader { padding-inline: 6px; }
+  input { width: 100%; margin: 0; accent-color: #ffb56c; }
+  .simple-meter { display: block; height: 7px; margin-block: 6px; overflow: hidden; }
+  .simple-meter i { display: block; height: 100%; width: 100%; transform-origin: left; }
+</style>
+<main data-variant="simple">
+  <h1>Simple compact controls</h1>
+  <button class="simple-action" data-control aria-pressed="false" id="mute">Mute</button>
+  <label>Level <span class="simple-fader"><input type="range" min="0" max="100" value="70" id="level"></span></label>
+  <div class="simple-meter" role="meter" aria-label="Preview level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70"><i></i></div>
+</main>
+<script>
+  const mute = document.querySelector('#mute');
+  const level = document.querySelector('#level');
+  const meter = document.querySelector('[role="meter"]');
+  function update() {
+    const value = mute.getAttribute('aria-pressed') === 'true' ? 0 : Number(level.value);
+    meter.setAttribute('aria-valuenow', value);
+    meter.firstElementChild.style.transform = 'scaleX(' + value / 100 + ')';
+  }
+  mute.addEventListener('click', () => {
+    mute.setAttribute('aria-pressed', mute.getAttribute('aria-pressed') !== 'true');
+    update();
+  });
+  level.addEventListener('input', update);
+  update();
+</script>

@@ -144,7 +144,7 @@ h2 { margin: 0; font: 650 14px var(--mono); letter-spacing: .12em; }
 .progress-actions button {
   border: 1px solid var(--edge);
   border-radius: 5px;
-  background: var(--cap);
+  background: var(--button-texture, none) var(--button-face, var(--panel-top));
   color: var(--motion-readout, var(--text));
   font-size: 11px;
   min-height: 28px;
@@ -180,7 +180,6 @@ h2 { margin: 0; font: 650 14px var(--mono); letter-spacing: .12em; }
 .rack[data-variant="spun"] .module::before,
 .rack[data-variant="spun"] .module::after { content: none; }
 [data-variant="spun"] .progress-actions button {
-  background: var(--spun-brush), var(--cap);
   color: var(--spun-index);
 }
 
@@ -208,7 +207,6 @@ body {
   background: var(--background-lift), var(--finish-falloff) fixed, var(--enamel-grain) 0 0 / 48px 48px repeat,
     radial-gradient(ellipse at 16% 0%, var(--desk-reflection), transparent 74%) fixed, var(--desk);
 }
-.tools :is(button, select) { background-image: var(--cap); }
 #racks .rack { background-image: var(--background-lift), var(--frame-reflection); }
 .rack .module[data-panel] {
   background:
@@ -256,4 +254,17 @@ body {
   display: grid;
   justify-items: center;
   padding-block: 6px;
+}
+
+.module[data-panel="form"] { grid-column: 1 / -1; }
+.module[data-panel="form"] .form-fields { padding-block: 4px; }
+
+[data-variant="lumen"] {
+  --brush-pitch: 4px;
+  --panel-brush: linear-gradient(0deg, #0002, transparent 1px 2px, #e7efdf15 3px, transparent);
+  --module-heading: var(--accent);
+}
+[data-variant="lumen"] .module > header {
+  border-bottom-color: color-mix(in srgb, var(--accent) 40%, var(--edge));
+  text-shadow: 0 0 6px var(--spill);
 }

@@ -16,6 +16,7 @@ struct Document {
     synth: Controls,
     analog: Controls,
     motion: Controls,
+    lumen: Controls,
     theme: String,
     language: String,
 }
@@ -50,6 +51,7 @@ impl Default for Document {
             synth: Controls::default(),
             analog: Controls::default(),
             motion: Controls::default(),
+            lumen: Controls::default(),
             theme: "black".into(),
             language: "en".into(),
         }
@@ -101,6 +103,7 @@ fn update(
             document.synth = defaults.synth;
             document.analog = defaults.analog;
             document.motion = defaults.motion;
+            document.lumen = defaults.lumen;
         }
         _ => {
             let (variant, field) = key.split_once('.').ok_or("Invalid control")?;
@@ -111,6 +114,7 @@ fn update(
                 "studio" => &mut document.studio,
                 "analog" => &mut document.analog,
                 "motion" => &mut document.motion,
+                "lumen" => &mut document.lumen,
                 _ => return Err("Invalid control".into()),
             };
             match field {

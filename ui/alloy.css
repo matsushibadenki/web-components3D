@@ -160,11 +160,10 @@ alloy-switch .rocker span {
   height: 100%;
   border-radius: 4px;
   background: repeating-linear-gradient(0deg, transparent 0 3px, var(--glint) 4px), var(--rocker);
-  transform: rotateX(-16deg);
+  transform: rotateX(calc(-16deg + 32deg * var(--switch-position, 0)));
   box-shadow: inset 0 1px var(--light), 0 5px 5px var(--shadow);
-  transition: transform 130ms ease;
 }
-alloy-switch .rocker[aria-checked="true"] span { transform: rotateX(16deg); }
+alloy-switch .rocker[aria-checked="true"] span { transform: rotateX(calc(-16deg + 32deg * var(--switch-position, 1))); }
 alloy-switch .rocker span::after {
   content: "";
   position: absolute;
@@ -259,9 +258,6 @@ alloy-fader[data-axis="horizontal"] .face::before {
   -webkit-mask-image: linear-gradient(to bottom, black 0 6px, transparent 6px 18px, black 18px);
 }
 alloy-switch .rocker:focus-visible, alloy-knob .face:has(input:focus-visible), alloy-fader .face:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) {
-  alloy-switch .rocker span { transition: none; }
-}
 
 /* Apply to a control or to a container of controls. */
 [data-density="compact"] {
@@ -318,12 +314,17 @@ alloy-switch[data-label="hidden"] > span {
   border-radius: 999px;
   background: var(--sample-grip, var(--rocker));
   box-shadow: inset 1px 1px 1px var(--light), inset -1px -1px 2px var(--shade), 1px 2px 4px var(--shadow);
-  transform: none;
+  transform: translateX(calc(100% * var(--switch-position, 0)));
 }
 :is([data-variant="simple"], [data-variant="studio"], [data-variant="spun"]) alloy-switch .rocker[aria-checked="true"] span {
-  transform: translateX(100%);
+  transform: translateX(calc(100% * var(--switch-position, 1)));
 }
-:is([data-variant="simple"], [data-variant="studio"], [data-variant="spun"]) alloy-switch .rocker span::after { content: none; }
+:is([data-variant="simple"], [data-variant="studio"], [data-variant="spun"]) alloy-switch .rocker span::after {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  content: none;
+}
 [data-variant="simple"] alloy-fader .fader-thumb {
   border-radius: 5px;
   background: linear-gradient(var(--sample-indicator), var(--sample-indicator)) center / 4px 65% no-repeat, var(--sample-grip);
@@ -376,7 +377,7 @@ alloy-push-button button {
   padding: 3px 10px;
   border: 1px solid var(--edge);
   border-radius: 5px;
-  background: var(--cap);
+  background: var(--button-texture, none) var(--button-face, var(--panel-top));
   color: var(--text);
   font: 650 11px var(--ui);
   text-shadow: 0 1px var(--shade);
@@ -391,7 +392,6 @@ alloy-push-button button:active {
 }
 [data-variant="simple"] alloy-push-button button {
   border-radius: 999px;
-  background: var(--sample-grip);
 }
 [data-variant="synth"] alloy-push-button button {
   border-radius: 2px;
@@ -534,7 +534,6 @@ alloy-push-button[data-shape="square"] button::before {
   background: var(--muted);
 }
 [data-variant="studio"] alloy-push-button button {
-  background: radial-gradient(ellipse at 30% 20%, var(--panel-top), var(--well));
   border-color: var(--rim);
 }
 alloy-push-button[toggle] button[aria-pressed="true"] {
@@ -677,10 +676,8 @@ alloy-fader .control-value { max-width: 100%; }
 }
 [data-variant="spun"] alloy-fader[data-axis="vertical"] .fader-thumb { --index-size: 66% 2px; }
 [data-variant="spun"] alloy-push-button button {
-  background: var(--spun-brush), var(--cap);
   border-color: #627077;
 }
-[data-variant="spun"] alloy-push-button[data-shape="round"] button { background: var(--spun-face); }
 [data-variant="spun"] alloy-push-button button::before {
   background: var(--spun-index);
   box-shadow: 0 0 0 1px #39494e;
@@ -720,9 +717,6 @@ alloy-fader .control-value { max-width: 100%; }
   --dial: conic-gradient(from -45deg, #383631, #0b0b0a 22%, #1e1d1b 49%, #030303 73%, #383631);
   --cap: linear-gradient(140deg, #35322d, #151412 39%, #060606 72%, #171614);
   --rim: #5a5140;
-}
-:root:not([data-theme="white"]) :is([data-variant="motion"], [data-variant="analog"], [data-variant="studio"]) alloy-push-button button {
-  background: var(--satin-reflection), var(--cap);
 }
 :root:not([data-theme="white"]) alloy-fader .fader-thumb::before {
   background: linear-gradient(145deg, #edf4fa26, transparent 42% 75%, #cad8e212);
@@ -793,3 +787,187 @@ alloy-level-meter {
 [data-variant="studio"] { --meter-signal: #80c7ee; }
 [data-variant="analog"] { --meter-signal: #82dfcb; --meter-warning: #eee36e; --meter-radius: 2px; }
 [data-variant="motion"] { --meter-signal: #dbc59a; --meter-warning: #ffaf65; --meter-radius: 8px; }
+
+[data-variant="studio"] { --form-radius: 3px; }
+[data-variant="simple"] { --form-radius: 7px; }
+[data-variant="synth"] { --form-radius: 2px; }
+[data-variant="analog"] { --form-radius: 2px; --form-ink: #edf2f3; }
+[data-variant="motion"] { --form-radius: 8px; --form-ink: var(--motion-readout); }
+[data-variant="spun"] {
+  --form-radius: 6px;
+  --button-texture: var(--spun-brush);
+}
+:root:not([data-theme="white"]) [data-variant="analog"] { --button-face: #242829; }
+:root[data-theme="white"] [data-variant="motion"] { --button-face: #292623; }
+:root[data-theme="white"] [data-variant="analog"] { --button-face: #242829; }
+
+.form-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.form-fields > label, .form-mode {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font: 650 11px var(--ui);
+}
+.form-fields :is(input[type="text"], summary, .form-options) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--form-radius, 5px);
+  background: var(--well);
+  box-shadow: inset 0 2px 4px var(--shade), 0 1px var(--light);
+  color: var(--form-ink, var(--text));
+  font: 12px var(--ui);
+}
+.form-fields input::placeholder { color: currentColor; opacity: .75; }
+.form-fields :is(input[type="text"], summary, .form-options):hover { border-color: var(--mark); }
+.form-fields :is(input[type="text"], summary, .form-options):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.form-select { position: relative; }
+.form-select[open] { z-index: 5; }
+.form-select summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  list-style: none;
+  cursor: pointer;
+}
+.form-select summary::-webkit-details-marker { display: none; }
+.form-select summary::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.form-select[open] summary::after { transform: rotate(225deg); }
+.form-fields .form-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  width: max(100%, 112px);
+  padding: 3px;
+  box-shadow: inset 0 1px var(--light), 0 6px 12px var(--shade);
+}
+.form-options label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px;
+  border-radius: var(--form-radius, 5px);
+  cursor: pointer;
+}
+.form-options label:has(:checked) {
+  background: color-mix(in srgb, currentColor 17%, transparent);
+  font-weight: 700;
+}
+.form-options label:hover { box-shadow: inset 0 0 0 1px var(--mark); }
+.form-options label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -2px; }
+.form-options input {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin: 0;
+  color: inherit;
+}
+.form-options input:checked::before { content: '✓'; display: block; line-height: 11px; }
+
+[data-variant="lumen"] {
+  --panel-top: #27292a;
+  --panel-bottom: #090a0b;
+  --well: #101210;
+  --rim: #626653;
+  --mark: #858d67;
+  --accent: #dcff76;
+  --emitter: #ecffb2;
+  --spill: #bbff4860;
+  --cap: linear-gradient(145deg, #45494a, #171a19 42%, #0b0e0b);
+  --rocker: var(--cap);
+  --button-face: #191d18;
+  --form-radius: 3px;
+  --meter-signal: #b7e85f;
+}
+:root[data-theme="white"] [data-variant="lumen"] {
+  --panel-top: #ffffff;
+  --panel-bottom: #dde2dc;
+  --mark: #586443;
+  --text: #24291d;
+  --muted: #405030;
+  --accent: #406500;
+  --form-ink: #e2ffb1;
+  --button-face: #bfc7b8;
+}
+/* The ring shares the tick scale and leaves pointer input on the dial. */
+alloy-knob .face::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 4%;
+  border-radius: 50%;
+  background: conic-gradient(from -135deg,
+    var(--emitter, var(--accent)) 0 calc(var(--level, 0) * 270deg),
+    color-mix(in srgb, var(--accent) 18%, transparent) 0 270deg, transparent 0);
+  mask-image: radial-gradient(circle closest-side,
+    transparent 76%, #0003 81%, #000 85% 88%, #0006 92%, transparent);
+  pointer-events: none;
+}
+[data-variant="lumen"] alloy-knob .dial {
+  background: linear-gradient(145deg, #646966, #161918 60%, #080a08);
+}
+[data-variant="lumen"] alloy-knob .dial::before {
+  background:
+    repeating-radial-gradient(circle, transparent 0 1px, #fff1 1.4px, transparent 2px),
+    conic-gradient(from -48deg, #757d76, #191d1b 23%, #0a0d0b 36%,
+      #5a625a 51%, #1a1c1a 73%, #101210 86%, #757d76);
+}
+[data-variant="lumen"] alloy-knob .dial::after {
+  background: linear-gradient(var(--emitter), var(--emitter)) center 13% / 3% 16% no-repeat;
+  filter: drop-shadow(0 0 2px var(--emitter));
+}
+alloy-knob .face {
+  background: radial-gradient(circle closest-side, transparent 64%,
+    color-mix(in srgb, var(--spill, var(--accent)) calc(var(--level, 0) * 14%), transparent) 81%, transparent 98%);
+}
+[data-variant="lumen"] alloy-knob .face {
+  background: radial-gradient(circle closest-side, transparent 64%,
+    color-mix(in srgb, var(--spill) calc(var(--level, 0) * 100%), transparent) 79%, transparent 98%);
+}
+[data-variant="lumen"] :is(alloy-knob, alloy-fader) .control-value {
+  color: var(--emitter);
+  text-shadow: 0 0 5px var(--spill);
+}
+[data-variant="simple"] { --emitter: #acccec; }
+[data-variant="studio"] { --emitter: #80c7ee; }
+[data-variant="motion"] { --emitter: #ffd5a1; }
+:root[data-theme="white"] [data-variant="simple"] { --emitter: #335d87; }
+:root[data-theme="white"] [data-variant="studio"] { --emitter: #235878; }
+
+alloy-push-button[toggle] button[aria-pressed="true"],
+alloy-switch .rocker[aria-checked="true"] {
+  --active-glow: var(--spill, color-mix(in srgb, var(--emitter, var(--accent)) 38%, transparent));
+  border-color: color-mix(in srgb, var(--emitter, var(--accent)) 55%, var(--edge));
+  box-shadow: inset 0 0 5px var(--active-glow), 0 0 7px var(--active-glow);
+}
+alloy-push-button[toggle] button[aria-pressed="true"]::before,
+alloy-switch .rocker[aria-checked="true"] span::after {
+  background: var(--emitter, var(--accent));
+  box-shadow: 0 0 4px var(--emitter, var(--accent)), 0 0 8px var(--active-glow);
+}
+:is([data-variant="simple"], [data-variant="studio"], [data-variant="spun"]) alloy-switch .rocker[aria-checked="true"] span::after {
+  content: "";
+}
+:root[data-theme="white"] [data-variant="motion"] alloy-knob .face::before {
+  --emitter: #854300;
+}

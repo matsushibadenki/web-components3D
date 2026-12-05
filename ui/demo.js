@@ -1,3 +1,5 @@
+import { animate } from './vendor/anime-5.0.0.esm.min.js';
+
 import './controls.js';
 
 const tauri = window.__TAURI__;
@@ -7,7 +9,7 @@ const panel = params.get('panel');
 const floating = panelIds.includes(panel);
 const bands = ['low', 'mid', 'high', 'air', 'cut'];
 const initialControls = { drive: 36, adv: true, eq: [43, 65, 43, 29, 50] };
-const variants = ['simple', 'spun', 'synth', 'studio', 'analog', 'motion'];
+const variants = ['simple', 'spun', 'synth', 'studio', 'analog', 'motion', 'lumen'];
 const defaults = {
   ...initialControls,
   ...Object.fromEntries(variants.map(variant => [variant, structuredClone(initialControls)])),
@@ -42,11 +44,89 @@ const componentNames = {
   'volume-nano': ['Nano volume', '小型ボリューム', '微型音量旋钮'],
   'square-button': ['Square button', '角型ボタン', '方形按钮'],
   'round-button': ['Round button', '丸型ボタン', '圆形按钮'],
+  form: ['Form', 'フォーム', '表单'],
   meter: ['Level meter', 'レベルメーター', '电平表'],
   progressbar: ['Progress bar', 'プログレスバー', '进度条'],
 };
 
 const progressBars = [];
+const forms = [];
+const formStrings = {
+  en: ['Track name', 'Track 1', 'Mode', 'Stereo', 'Mono'],
+  ja: ['トラック名', 'トラック1', 'モード', 'ステレオ', 'モノラル'],
+  'zh-CN': ['轨道名称', '轨道 1', '模式', '立体声', '单声道'],
+};
+
+function populateForm(body, id) {
+  body.classList.add('form-fields');
+  const name = document.createElement('input');
+  name.type = 'text';
+  const label = document.createElement('label');
+  const nameCaption = document.createElement('span');
+  label.append(nameCaption, name);
+
+  const mode = document.createElement('details');
+  mode.className = 'form-select';
+  const modeCaption = document.createElement('span');
+  modeCaption.id = `${id}-mode`;
+  const trigger = document.createElement('summary');
+  const value = document.createElement('span');
+  value.id = `${id}-value`;
+  trigger.setAttribute('aria-labelledby', `${modeCaption.id} ${value.id}`);
+  trigger.append(value);
+  const options = document.createElement('div');
+  options.className = 'form-options';
+  options.setAttribute('role', 'radiogroup');
+  options.setAttribute('aria-labelledby', modeCaption.id);
+  const choices = ['stereo', 'mono'].map((choice, index) => {
+    const row = document.createElement('label');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = id;
+    radio.value = choice;
+    radio.checked = index === 0;
+    const caption = document.createElement('span');
+    row.append(radio, caption);
+    options.append(row);
+    return { radio, caption };
+  });
+
+  const close = () => {
+    mode.open = false;
+    trigger.focus({ preventScroll: true });
+  };
+  mode.addEventListener('toggle', () => {
+    if (mode.open && mode.contains(document.activeElement)) {
+      options.querySelector('input:checked').focus({ preventScroll: true });
+    }
+  });
+  mode.addEventListener('focusout', event => {
+    if (event.relatedTarget && !mode.contains(event.relatedTarget)) mode.open = false;
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!mode.contains(event.target)) mode.open = false;
+  });
+  mode.addEventListener('keydown', event => {
+    if (mode.open && (event.key === 'Escape' || (event.key === 'Enter' && options.contains(event.target)))) {
+      event.preventDefault();
+      close();
+    }
+  });
+  options.addEventListener('change', () => {
+    value.textContent = choices.find(({ radio }) => radio.checked).caption.textContent;
+  });
+  options.addEventListener('click', event => {
+    if (!event.target.matches('input')) return;
+    value.textContent = choices.find(({ radio }) => radio === event.target).caption.textContent;
+    close();
+  });
+  mode.append(trigger, options);
+  const field = document.createElement('div');
+  field.className = 'form-mode';
+  field.append(modeCaption, mode);
+  body.append(label, field);
+  forms.push({ name, nameCaption, modeCaption, choices, value });
+}
 const nanoKnobs = [];
 
 function populateRack(target, ids) {
@@ -68,7 +148,9 @@ function populateRack(target, ids) {
     const body = document.createElement('div');
     body.className = 'module-body';
     section.append(body);
-    if (id === 'meter') {
+    if (id === 'form') {
+      populateForm(body, title.id);
+    } else if (id === 'meter') {
       const meter = document.createElement('alloy-level-meter');
       meter.setLevels(-4, -12);
       meter.setAttribute('role', 'group');
@@ -119,7 +201,7 @@ function populateRack(target, ids) {
   }
 }
 
-const fullLayout = [...panelIds, 'progressbar', 'meter'];
+const fullLayout = [...panelIds, 'progressbar', 'meter', 'form'];
 populateRack(rack, floating ? [panel] : fullLayout);
 for (const variant of variants) {
   document.querySelector(`#${variant}`).hidden = floating;
@@ -186,6 +268,15 @@ function render(documentState) {
   document.documentElement.dataset.theme = current.theme;
   language.value = current.language;
   const localeIndex = ['en', 'ja', 'zh-CN'].indexOf(current.language);
+  const [nameLabel, placeholder, modeLabel, stereo, mono] = formStrings[current.language];
+  for (const { name, nameCaption, modeCaption, choices, value } of forms) {
+    nameCaption.textContent = nameLabel;
+    modeCaption.textContent = modeLabel;
+    name.placeholder = placeholder;
+    choices[0].caption.textContent = stereo;
+    choices[1].caption.textContent = mono;
+    value.textContent = choices.find(({ radio }) => radio.checked).caption.textContent;
+  }
   for (const knob of nanoKnobs) knob.label = componentNames['volume-nano'][localeIndex];
   for (const { progress, demo, reset } of progressBars) {
     progress.label = componentNames.progressbar[localeIndex];
@@ -206,7 +297,7 @@ function render(documentState) {
   document.querySelector('#spun-title').textContent = strings.spun;
   for (const button of pushButtons) button.label = componentNames[`${button.dataset.shape}-button`][localeIndex];
   for (const [id, title] of panelTitles) {
-    if (id === 'progressbar' || id === 'meter') title.textContent = componentNames[id][localeIndex];
+    if (Object.hasOwn(componentNames, id)) title.textContent = componentNames[id][localeIndex];
     else title.title = strings[id];
   }
   for (const [stateKey, { control, key, variant }] of controls) {
@@ -259,7 +350,10 @@ function update(key, value) {
   });
 }
 
-theme.addEventListener('click', () => update('theme', current.theme === 'black' ? 'white' : 'black'));
+theme.addEventListener('click', () => {
+  update('theme', current.theme === 'black' ? 'white' : 'black');
+  playFeedback(theme);
+});
 language.addEventListener('change', () => update('language', language.value));
 render(current);
 
@@ -270,4 +364,43 @@ if (tauri) {
   } catch {
     showError();
   }
+}
+
+// Animate each rack once as it enters view. Keep controls at full opacity
+// when the system requests reduced motion.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const rackReveal = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    rackReveal.unobserve(target);
+    if (!reducedMotion.matches) {
+      animate(target, {
+        opacity: [.76, 1],
+        duration: 320,
+        ease: 'outCubic',
+      });
+    }
+  }
+});
+for (const target of document.querySelectorAll('.rack')) rackReveal.observe(target);
+
+// Feedback follows the existing input events without changing the hit areas.
+const feedback = new WeakMap();
+document.querySelector('#racks').addEventListener('change', event => {
+  const field = event.target;
+  if (!field.matches('.control-value')) return;
+  playFeedback(field.closest('alloy-knob, alloy-fader')?.querySelector('.face'));
+});
+document.querySelector('#racks').addEventListener('buttonchange', event => {
+  playFeedback(event.target.querySelector('button'));
+});
+function playFeedback(surface) {
+  if (!surface || reducedMotion.matches) return;
+  feedback.get(surface)?.revert();
+  feedback.set(surface, animate(surface, {
+    filter: ['brightness(1.22)', 'brightness(1)'],
+    duration: 210,
+    ease: 'outCubic',
+    onComplete: () => { surface.style.removeProperty('filter'); },
+  }));
 }
